@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Models;
+use CodeIgniter\Model;
+
+class TicketModel extends Model
+{
+    protected $table      = 'tbl_ticket';
+    protected $primaryKey = 'ticket_id';
+
+    protected $allowedFields = [
+        'user_id',
+        'end_user',
+        'requestor_name',
+        'position',
+        'division',
+        'cat_id',
+        'asset_id',
+        'property_number',
+        'category_details',
+        'problem_description',
+        'status',
+        'accepted_by',
+        'date_accepted'
+        // Note: date_reported is auto-set by database on INSERT and should not be manually updated
+    ];
+
+    protected $returnType = 'array';
+
+    public function getTicketsByUser(int $userId): array
+    {
+        return $this->select('tbl_ticket.*, tblcategory.category_name')
+                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                    ->where('tbl_ticket.user_id', $userId)
+                    ->orderBy('tbl_ticket.date_reported', 'DESC')
+                    ->findAll();
+    }
+
+    public function getTicketWithDetails(int $ticketId): ?array
+    {
+        return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.firstName, tbluser.lastName,
+                              acceptedBy.firstName as accepted_firstName, acceptedBy.lastName as accepted_lastName,
+                              tblict_assets.serial_number as asset_serial_number')
+                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                    ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                    ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                    ->join('tblict_assets', 'tblict_assets.asset_id = tbl_ticket.asset_id', 'left')
+                    ->where('tbl_ticket.ticket_id', $ticketId)
+                    ->first();
+    }
+
+    public function getTicketsByAcceptedBy(int $acceptedBy): array
+    {
+        return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.div_id, tbldivision.div_code, tbldivision.division as division_name')
+                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                    ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                    ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+                    ->where('tbl_ticket.accepted_by', $acceptedBy)
+                    ->orderBy('tbl_ticket.date_accepted', 'DESC')
+                    ->findAll();
+    }
+
+    public function getEscalatedTickets(): array
+    {
+        return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.div_id, tbldivision.div_code, tbldivision.division as division_name,
+                              acceptedBy.firstName as accepted_firstName, acceptedBy.lastName as accepted_lastName')
+                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                    ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                    ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+                    ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                    ->where('tbl_ticket.status', 'ESCALATED')
+                    ->orderBy('tbl_ticket.date_accepted', 'DESC')
+                    ->findAll();
+    }
+
+    public function getAllTicketsWithAcceptor(): array
+    {
+        return $this->select('tbl_ticket.*, tblcategory.category_name,
+                             acceptedBy.firstName as accepted_firstName,
+                             acceptedBy.lastName as accepted_lastName')
+                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                    ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                    ->orderBy('tbl_ticket.date_reported', 'DESC')
+                    ->findAll();
+    }
+
+    public function getTeamTickets(int $excludeUserId, array $technicalRoles, int $limit = 10): array
+    {
+        return $this->select('tbl_ticket.*, tblcategory.category_name,
+                             acceptedBy.firstName as accepted_firstName,
+                             acceptedBy.lastName as accepted_lastName,
+                             acceptedBy.role as accepted_role')
+                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                    ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                    ->where('tbl_ticket.accepted_by IS NOT NULL')
+                    ->where('tbl_ticket.accepted_by !=', $excludeUserId)
+                    ->whereIn('acceptedBy.role', $technicalRoles)
+                    ->orderBy('tbl_ticket.date_accepted', 'DESC')
+                    ->limit($limit)
+                    ->findAll();
+    }
+
+    public function getTicketStatistics(): array
+    {
+        $db = \Config\Database::connect();
+
+        $openTickets = $db->table('tbl_ticket')
+                          ->where('accepted_by IS NULL', null, false)
+                          ->orWhere('accepted_by', 0)
+                          ->countAllResults();
+
+        $ongoingTickets = $db->table('tbl_ticket')
+                             ->where('status', 'ON-GOING')
+                             ->countAllResults();
+
+        $escalatedTickets = $db->table('tbl_ticket')
+                               ->where('status', 'ESCALATED')
+                               ->countAllResults();
+
+        $closedTickets = $db->table('tbl_ticket')
+                            ->where('status', 'CLOSED')
+                            ->countAllResults();
+
+        return [
+            'open' => $openTickets,
+            'ongoing' => $ongoingTickets,
+            'escalated' => $escalatedTickets,
+            'closed' => $closedTickets
+        ];
+    }
+
+    public function calculateResponseTime(string $dateReported, string $dateAccepted): string
+    {
+        $dateReportedObj = new \DateTime($dateReported);
+        $dateAcceptedObj = new \DateTime($dateAccepted);
+        $interval = $dateReportedObj->diff($dateAcceptedObj);
+
+        $responseTimeParts = [];
+
+        if ($interval->d > 0) {
+            $responseTimeParts[] = $interval->d . ' day' . ($interval->d > 1 ? 's' : '');
+        }
+        if ($interval->h > 0) {
+            $responseTimeParts[] = $interval->h . ' hour' . ($interval->h > 1 ? 's' : '');
+        }
+        if ($interval->i > 0) {
+            $responseTimeParts[] = $interval->i . ' minute' . ($interval->i > 1 ? 's' : '');
+        }
+
+        if (empty($responseTimeParts) && $interval->s > 0) {
+            $responseTimeParts[] = $interval->s . ' second' . ($interval->s > 1 ? 's' : '');
+        }
+
+        return !empty($responseTimeParts) ? implode(', ', $responseTimeParts) : '0 seconds';
+    }
+
+    public function acceptTicket(int $ticketId, int $userId): array
+    {
+        $ticket = $this->find($ticketId);
+        if (!$ticket) {
+            return [
+                'success' => false,
+                'message' => 'Ticket not found'
+            ];
+        }
+
+        if ($ticket['accepted_by']) {
+            return [
+                'success' => false,
+                'message' => 'Ticket has already been accepted by another team member'
+            ];
+        }
+
+        $timezone = new \DateTimeZone('Asia/Manila');
+        $currentDateTime = new \DateTime('now', $timezone);
+
+        $responseTimeFormatted = '0 seconds';
+        if ($ticket['date_reported']) {
+            $responseTimeFormatted = $this->calculateResponseTime(
+                $ticket['date_reported'],
+                $currentDateTime->format('Y-m-d H:i:s')
+            );
+        }
+
+        $updateData = [
+            'accepted_by' => $userId,
+            'date_accepted' => $currentDateTime->format('Y-m-d H:i:s'),
+            'status' => 'ON-GOING'
+        ];
+
+        if ($this->update($ticketId, $updateData)) {
+            return [
+                'success' => true,
+                'message' => 'Ticket accepted successfully',
+                'ticket' => $ticket,
+                'response_time' => $responseTimeFormatted,
+                'date_accepted' => $currentDateTime->format('Y-m-d H:i:s')
+            ];
+        }
+
+        return [
+            'success' => false,
+            'message' => 'Failed to accept ticket'
+        ];
+    }
+
+    public function updateProblemDescription(int $ticketId, string $problemDescription): bool
+    {
+        return $this->update($ticketId, [
+            'problem_description' => $problemDescription
+        ]);
+    }
+}

@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+class UserModel extends Model
+{
+    protected $table      = 'tbluser';
+    protected $primaryKey = 'user_id';
+
+    protected $allowedFields = [
+        'lastName',
+        'firstName',
+        'middleInitial',
+        'role',
+        'emailAddress',
+        'password',
+        'pos_id',
+        'div_id',
+    ];
+
+    private array $roleGroups = [
+        'DMT'      => ['DMT', 'DMTH', 'DC'],
+        'SDT'      => ['SDT', 'SDTH', 'DC'],
+        'NMT'      => ['NMT', 'NMTH', 'DC'],
+        'Employee' => ['E'],
+        'Admin'    => ['A'],
+    ];
+
+    private function isRoleInGroup(string $role, string $group): bool
+    {
+        return in_array($role, $this->roleGroups[$group] ?? [], true);
+    }
+
+    public function getUsersByRoleCategory(string $category): array
+    {
+        if (! isset($this->roleGroups[$category])) {
+            return [];
+        }
+
+        return $this->whereIn('role', $this->roleGroups[$category])->findAll();
+    }
+
+    public function getRedirectUrl(string $role): string
+    {
+        // Technical Team
+        if (in_array($role, ['SDT', 'DMT', 'NMT'], true)) {
+            return '/TechnicalTeamDashboard';
+        }
+
+        // Technical Head
+        if (in_array($role, ['SDTH', 'DMTH', 'NMTH'], true)) {
+            return '/HeadDashboard';
+        }
+
+        // Employee
+        if ($this->isRoleInGroup($role, 'Employee')) {
+            return '/EmployeeDashboard';
+        }
+
+        // Admin
+        if ($this->isRoleInGroup($role, 'Admin')) {
+            return '/AuditTrail';
+        }
+
+        return '/auth/login';
+    }
+
+    public function redirectUserByRole(array $user)
+    {
+        return redirect()->to($this->getRedirectUrl($user['role'] ?? ''));
+    }
+
+    public function getUserWithDivision(int $userId): ?array
+    {
+        $result = $this->select('tbluser.*, tbldivision.division as divisionName, tblposition.position as positionName')
+            ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+            ->join('tblposition', 'tblposition.pos_id = tbluser.pos_id', 'left')
+            ->where('tbluser.user_id', $userId)
+            ->first();
+
+        return $result ?: null;
+    }
+
+    public function getRoleDisplayName(string $role): string
+    {
+        $roleNames = [
+            'E'    => 'Employee',
+            'DC'   => 'Division Chief',
+            'NMT'  => 'Network Management Team',
+            'NMTH' => 'Network Management Team Head',
+            'SDT'  => 'Software Development Team',
+            'SDTH' => 'Software Development Team Head',
+            'DMT'  => 'Data Management Team',
+            'DMTH' => 'Data Management Team Head',
+            'A'    => 'Administrator',
+        ];
+
+        return $roleNames[$role] ?? $role;
+    }
+}

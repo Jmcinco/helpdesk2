@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HELPDESK SYSTEM - Employee Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Quill Rich Text Editor -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --text-primary: #000000;
+            --bg-white: #ffffff;
+            --gray-light: #f5f5f5;
+            --gray-border: #e0e0e0;
+            --sidebar-width: 280px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--gray-light);
+            color: var(--text-primary);
+            overflow-x: hidden;
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: var(--bg-white);
+            color: var(--text-primary);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 12px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem 1.25rem;
+            border-bottom: 1px solid var(--gray-border);
+            background: var(--bg-white);
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text-primary);
+            margin: 0;
+        }
+
+        .sidebar-header .bx-headphone-mic {
+            font-size: 1.75rem;
+            color: var(--text-primary);
+        }
+
+        /* Profile Section */
+        .sidebar-profile {
+            padding: 1.5rem 1.25rem;
+            background: var(--gray-light);
+            border-bottom: 1px solid var(--gray-border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .profile-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--bg-white);
+            border: 2px solid var(--gray-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .profile-avatar i {
+            font-size: 1.75rem;
+            color: var(--text-primary);
+        }
+
+        .profile-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .profile-name {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .profile-role {
+            font-size: 0.875rem;
+            color: #666666;
+            margin: 0.125rem 0 0 0;
+        }
+
+        .profile-location {
+            font-size: 0.75rem;
+            color: #999999;
+            margin: 0.125rem 0 0 0;
+        }
+
+        .sidebar-menu {
+            flex: 1;
+            padding: 1.5rem 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-menu-top {
+            flex: 1;
+        }
+
+        .sidebar-menu-bottom {
+            margin-top: auto;
+            border-top: 1px solid var(--gray-border);
+            padding-top: 1rem;
+        }
+
+        .sidebar-menu ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .sidebar-menu li {
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.875rem 1.5rem;
+            color: var(--text-primary);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+        }
+
+        .sidebar-menu a:hover {
+            background: var(--gray-light);
+            color: var(--text-primary);
+            padding-left: 2rem;
+        }
+
+        .sidebar-menu a.active {
+            background: var(--gray-light);
+            color: var(--text-primary);
+            border-left: 4px solid var(--text-primary);
+            font-weight: 600;
+        }
+
+        .sidebar-menu i {
+            font-size: 1.25rem;
+        }
+
+        /* Profile and Logout Row */
+        .profile-logout-row {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0 1rem;
+        }
+
+        .profile-logout-row a {
+            flex: 1;
+            justify-content: center;
+            padding: 0.875rem 1rem;
+            border-radius: 8px;
+            background: var(--gray-light);
+            border: 1px solid var(--gray-border);
+        }
+
+        .profile-logout-row a:hover {
+            background: var(--gray-border);
+            padding-left: 1rem;
+        }
+
+        .profile-logout-row a span {
+            display: none;
+        }
+
+        .profile-logout-row a i {
+            font-size: 1.5rem;
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            min-height: 100vh;
+            padding: 2rem;
+            transition: margin-left 0.3s ease;
+        }
+
+        /* Mobile Toggle Button */
+        .sidebar-toggle {
+            display: none;
+            position: fixed;
+            top: 1rem;
+            left: 1rem;
+            z-index: 1001;
+            background: var(--bg-white);
+            color: var(--text-primary);
+            border: 1px solid var(--gray-border);
+            border-radius: 8px;
+            padding: 0.5rem 0.75rem;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .sidebar-toggle i {
+            font-size: 1.5rem;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .sidebar.active {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0;
+                padding: 1rem;
+                padding-top: 4rem;
+            }
+
+            .sidebar-toggle {
+                display: block;
+            }
+
+            .sidebar-header h1 {
+                font-size: 1.1rem;
+            }
+
+            .sidebar-header .bx-headphone-mic {
+                font-size: 1.5rem;
+            }
+
+            .profile-name {
+                font-size: 0.9rem;
+            }
+
+            .profile-avatar {
+                width: 45px;
+                height: 45px;
+            }
+
+            .profile-avatar i {
+                font-size: 1.5rem;
+            }
+        }
+
+        /* Overlay for mobile */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
+
+        .sidebar-overlay.active {
+            display: block;
+        }
+
+        /* Notification Bell Styles */
+        .notification-container {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1002;
+        }
+
+        .notification-bell {
+            position: relative;
+            background: var(--bg-white);
+            border: 1px solid var(--gray-border);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .notification-bell:hover {
+            background: var(--gray-light);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .notification-bell i {
+            font-size: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #dc3545;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 2px solid var(--bg-white);
+        }
+
+        .notification-badge.active {
+            display: flex;
+        }
+
+        .notification-dropdown {
+            position: absolute;
+            top: 60px;
+            right: 0;
+            width: 350px;
+            max-height: 500px;
+            background: var(--bg-white);
+            border: 1px solid var(--gray-border);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .notification-dropdown.active {
+            display: flex;
+        }
+
+        .notification-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--gray-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--gray-light);
+        }
+
+        .notification-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin: 0;
+            color: var(--text-primary);
+        }
+
+        .mark-all-read {
+            font-size: 0.85rem;
+            color: #0d6efd;
+            cursor: pointer;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .mark-all-read:hover {
+            color: #0a58ca;
+            text-decoration: underline;
+        }
+
+        .notification-list {
+            overflow-y: auto;
+            max-height: 400px;
+        }
+
+        .notification-item {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--gray-border);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .notification-item:hover {
+            background: var(--gray-light);
+        }
+
+        .notification-item.unread {
+            background: #e7f3ff;
+        }
+
+        .notification-item.unread:hover {
+            background: #d0e7ff;
+        }
+
+        .notification-message {
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .notification-time {
+            font-size: 0.75rem;
+            color: #6c757d;
+        }
+
+        .notification-empty {
+            padding: 2rem;
+            text-align: center;
+            color: #6c757d;
+        }
+
+        @media (max-width: 768px) {
+            .notification-container {
+                top: 1rem;
+                right: 4rem;
+            }
+
+            .notification-dropdown {
+                width: 300px;
+                right: -120px;
+            }
+
+            .notification-bell {
+                width: 45px;
+                height: 45px;
+            }
+
+            .notification-bell i {
+                font-size: 1.25rem;
+            }
+        }
+
+    </style>
+    <?= $this->renderSection('styles') ?>
+</head>
+<body>
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h1>
+                <i class="bx bx-headphone"></i>
+                ICT SERVICE DESK
+            </h1>
+        </div>
+
+        <!-- Profile Section -->
+        <div class="sidebar-profile">
+            <div class="profile-avatar">
+                <i class="bx bx-user"></i>
+            </div>
+            <div class="profile-info">
+                <p class="profile-name"><?= esc(session()->get('name') ?? 'User Name') ?></p>
+                <p class="profile-role"><?= esc(session()->get('roleDisplayName') ?? 'Employee') ?></p>
+                <p class="profile-location"><?= esc(session()->get('divisionName') ?? 'N/A') ?></p>
+            </div>
+        </div>
+
+        <nav class="sidebar-menu">
+            <div class="sidebar-menu-top">
+                <ul>
+                    <li>
+                        <a href="<?= base_url('TechnicalTeamDashboard') ?>">
+                            <i class="bx bx-home-alt"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('AllTickets') ?>">
+                            <i class="bx bx-list-ul"></i>
+                            <span>All Tickets</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('MyTickets') ?>">
+                            <i class="bx bx-file"></i>
+                            <span>My Tickets</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('KnowledgeBasedCreation') ?>">
+                            <i class="bx bx-book-open"></i>
+                            <span>Knowledge Based Creation</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('ICTAssetsCreation') ?>">
+                            <i class="bx bx-desktop"></i>
+                            <span>ICT Assets</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('DataManagement') ?>">
+                            <i class="bx bx-data"></i>
+                            <span>Data Management</span>
+                        </a>
+                    </li>
+                </ul>            </div>
+            <div class="sidebar-menu-bottom">
+                <div class="profile-logout-row">
+                    <a href="<?= base_url('profile') ?>" title="Profile">
+                        <i class="bx bx-user"></i>
+                        <span>Profile</span>
+                    </a>
+                    <a href="<?= base_url('auth/logout') ?>" title="Logout">
+                        <i class="bx bx-log-out"></i>
+                        <span>Logout</span>
+                    </a>
+                </div>
+            </div>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <?= $this->renderSection('content') ?>
+    </main>
+
+</body>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Quill Rich Text Editor -->
+<script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+
+<!-- Quill Blot Formatter (Image Resize) -->
+<script src="https://unpkg.com/quill-blot-formatter@1.0.5/dist/quill-blot-formatter.min.js"></script>
+
+<script>
+
+</script>
+<?= $this->renderSection('scripts') ?>
+
+</html>
