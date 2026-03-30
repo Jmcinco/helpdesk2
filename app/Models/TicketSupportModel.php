@@ -73,10 +73,17 @@ class TicketSupportModel extends Model
         }
 
         if ($saved) {
+            $newStatus = $status ?: 'RESOLVED';
+
+            // Send email notification if ticket is closed
+            if ($newStatus === 'CLOSED') {
+                $this->sendClosedTicketEmail($ticketId, $ticket);
+            }
+
             return [
                 'success' => true,
                 'message' => 'Ticket resolution saved successfully',
-                'new_status' => $status ?: 'RESOLVED'
+                'new_status' => $newStatus
             ];
         }
 
@@ -84,5 +91,52 @@ class TicketSupportModel extends Model
             'success' => false,
             'message' => 'Failed to save ticket resolution'
         ];
+    }
+
+    /**
+     * Send email notification to employee when ticket is closed
+     */
+    private function sendClosedTicketEmail(int $ticketId, array $ticket): void
+    {
+        try {
+            $userModel = new \App\Models\UserModel();
+            $employee = $userModel->find($ticket['user_id']);
+
+            if (!$employee || empty($employee['emailAddress'])) {
+                log_message('warning', "Cannot send email for ticket {$ticketId}: Employee email not found");
+                return;
+            }
+
+            $ticketYear = date('Y', strtotime($ticket['date_reported']));
+            $ticketIdFormatted = 'TSR-' . $ticketYear . '-' . str_pad($ticketId, 6, '0', STR_PAD_LEFT);
+
+            $employeeName = $employee['firstName'] . ' ' . $employee['lastName'];
+            $feedbackUrl = base_url('employee/clientFeedback');
+
+            $email = \Config\Services::email();
+
+            $email->setFrom('helpdesk@pia.gov.ph', 'PIA Helpdesk System');
+            $email->setTo($employee['emailAddress']);
+            $email->setSubject('Ticket Closed - Please Complete Feedback Form');
+
+            $message = "Dear {$employeeName},\n\n";
+            $message .= "Your ticket {$ticketIdFormatted} has been closed.\n\n";
+            $message .= "We would appreciate your feedback on the service you received.\n";
+            $message .= "Please take a moment to complete the Client Feedback Form by visiting:\n\n";
+            $message .= "{$feedbackUrl}\n\n";
+            $message .= "Thank you for using the PIA Helpdesk System.\n\n";
+            $message .= "Best regards,\n";
+            $message .= "PIA ICT Support Team";
+
+            $email->setMessage($message);
+
+            if ($email->send()) {
+                log_message('info', "Feedback email sent successfully for ticket {$ticketId} to {$employee['emailAddress']}");
+            } else {
+                log_message('error', "Failed to send feedback email for ticket {$ticketId}: " . $email->printDebugger(['headers']));
+            }
+        } catch (\Exception $e) {
+            log_message('error', "Error sending feedback email for ticket {$ticketId}: " . $e->getMessage());
+        }
     }
 }

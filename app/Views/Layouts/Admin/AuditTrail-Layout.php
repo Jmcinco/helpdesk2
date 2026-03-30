@@ -477,6 +477,12 @@
                             <span>User Management</span>
                         </a>
                     </li>
+                    <li>
+                        <a href="<?= base_url('DataManagement') ?>">
+                            <i class="bx bx-data"></i>
+                            <span>Data Management</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
             <div class="sidebar-menu-bottom">

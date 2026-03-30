@@ -114,6 +114,8 @@ async function loadCustomFields(values = {}) {
         const categoryId = document.getElementById('categorySelect').value || '';
         const hardwareId = document.getElementById('hardwareTypeSelect').value || '';
 
+        console.log('Loading custom fields for category:', categoryId, 'hardware:', hardwareId);
+
         if (!categoryId) {
             renderCustomFields([], {});
             return;
@@ -128,14 +130,19 @@ async function loadCustomFields(values = {}) {
         }
 
         url += '?' + params.toString();
+        console.log('Fetching custom fields from:', url);
 
         const response = await fetch(url);
         const data = await response.json();
 
+        console.log('Custom fields response:', data);
+
         if (data.success) {
             customFields = data.fields || [];
+            console.log('Rendering', customFields.length, 'custom fields');
             renderCustomFields(customFields, values);
         } else {
+            console.warn('Failed to load custom fields:', data.message);
             renderCustomFields([], {});
         }
     } catch (error) {

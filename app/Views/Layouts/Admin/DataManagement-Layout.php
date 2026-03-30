@@ -449,33 +449,15 @@
             <div class="sidebar-menu-top">
                 <ul>
                     <li>
-                        <a href="<?= base_url('TechnicalTeamDashboard') ?>">
-                            <i class="bx bx-home-alt"></i>
-                            <span>Dashboard</span>
+                        <a href="<?= base_url('AuditTrail') ?>">
+                            <i class="bx bx-history"></i>
+                            <span>Audit Trail</span>
                         </a>
                     </li>
                     <li>
-                        <a href="<?= base_url('AllTickets') ?>">
-                            <i class="bx bx-list-ul"></i>
-                            <span>All Tickets</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?= base_url('MyTickets') ?>">
-                            <i class="bx bx-file"></i>
-                            <span>My Tickets</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?= base_url('KnowledgeBasedCreation') ?>">
-                            <i class="bx bx-book-open"></i>
-                            <span>Knowledge Based Creation</span>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="<?= base_url('ICTAssetsCreation') ?>">
-                            <i class="bx bx-desktop"></i>
-                            <span>ICT Assets</span>
+                        <a href="<?= base_url('UserManagement') ?>">
+                            <i class="bx bx-user-circle"></i>
+                            <span>User Management</span>
                         </a>
                     </li>
                     <li>
@@ -489,10 +471,6 @@
 
             <div class="sidebar-menu-bottom">
                 <div class="profile-logout-row">
-                    <a href="<?= base_url('profile') ?>" title="Profile">
-                        <i class="bx bx-user"></i>
-                        <span>Profile</span>
-                    </a>
                     <a href="<?= base_url('auth/logout') ?>" title="Logout">
                         <i class="bx bx-log-out"></i>
                         <span>Logout</span>
@@ -508,7 +486,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
-    <?= $this->include('JS/Technical/DataManagement') ?>
+    <?= $this->include('JS/Admin/DataManagement') ?>
     <?= $this->renderSection('scripts') ?>
 </body>
 </html>

@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -344,6 +345,12 @@
                         <a href="<?= base_url('UserManagement') ?>" class="active">
                             <i class="bx bx-user-circle"></i>
                             <span>User Management</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('DataManagement') ?>">
+                            <i class="bx bx-data"></i>
+                            <span>Data Management</span>
                         </a>
                     </li>
                 </ul>

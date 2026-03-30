@@ -154,6 +154,10 @@
             if (data.success) {
                 const ticket = data.ticket;
                 const resolution = data.resolution;
+
+                // Store ticket data globally for editing
+                currentTicketData = ticket;
+
                 // Format ticket ID as TSR-YEAR-NUMBER
                 const ticketDate = new Date(ticket.date_reported);
                 const year = ticketDate.getFullYear();
@@ -275,32 +279,34 @@
                             <p class="form-control-plaintext">${ticket.division || 'N/A'}</p>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Category</label>
-                            <p class="form-control-plaintext">${ticket.category_name || 'N/A'}</p>
+                            <label class="form-label fw-bold">
+                                Category
+                                ${!resolution ? `<button type="button" class="btn btn-sm btn-outline-primary ms-2" id="editCategoryBtn" onclick="toggleEditCategory()">
+                                    <i class="bx bx-edit"></i> Edit
+                                </button>` : ''}
+                            </label>
+                            <p class="form-control-plaintext" id="categoryDisplay">${ticket.category_name || 'N/A'}</p>
+                            ${!resolution ? `<div id="categoryEdit" style="display: none;">
+                                <select class="form-select" id="categorySelect">
+                                    <option value="">Loading categories...</option>
+                                </select>
+                                <div class="mt-2">
+                                    <button type="button" class="btn btn-sm btn-success" onclick="saveCategory()">
+                                        <i class="bx bx-save"></i> Save
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditCategory()">
+                                        <i class="bx bx-x"></i> Cancel
+                                    </button>
+                                </div>
+                            </div>` : ''}
                         </div>
                         <div class="col-12">
                             <label class="form-label fw-bold">Category Details</label>
                             <p class="form-control-plaintext" style="white-space: pre-line;">${ticket.category_details || 'N/A'}</p>
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-bold">
-                                Problem Description
-                                ${!resolution ? `<button type="button" class="btn btn-sm btn-outline-primary ms-2" id="editProblemDescBtn" onclick="toggleEditProblemDescription()">
-                                    <i class="bx bx-edit"></i> Edit
-                                </button>` : ''}
-                            </label>
-                            <p class="form-control-plaintext" id="problemDescDisplay" style="white-space: pre-line;">${ticket.problem_description || 'N/A'}</p>
-                            ${!resolution ? `<div id="problemDescEdit" style="display: none;">
-                                <textarea class="form-control" id="problemDescTextarea" rows="5">${ticket.problem_description || ''}</textarea>
-                                <div class="mt-2">
-                                    <button type="button" class="btn btn-sm btn-success" onclick="saveProblemDescription()">
-                                        <i class="bx bx-save"></i> Save
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditProblemDescription()">
-                                        <i class="bx bx-x"></i> Cancel
-                                    </button>
-                                </div>
-                            </div>` : ''}
+                            <label class="form-label fw-bold">Problem Description</label>
+                            <p class="form-control-plaintext" style="white-space: pre-line;">${ticket.problem_description || 'N/A'}</p>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold">Date Reported</label>
@@ -395,6 +401,7 @@
     }
 
     let currentEditTicketId = null;
+    let currentTicketData = null;
 
     window.toggleEditProblemDescription = function() {
         const displayDiv = document.getElementById('problemDescDisplay');
@@ -417,13 +424,13 @@
         editBtn.style.display = 'inline-block';
     }
 
-    // Save problem description
+    // Save category details
     window.saveProblemDescription = async function() {
         const textarea = document.getElementById('problemDescTextarea');
         const newDescription = textarea.value.trim();
 
         if (!newDescription) {
-            alert('Problem description cannot be empty');
+            alert('Category details cannot be empty');
             return;
         }
 
@@ -440,7 +447,7 @@
                 },
                 body: JSON.stringify({
                     ticket_id: currentEditTicketId,
-                    problem_description: newDescription
+                    category_details: newDescription
                 })
             });
 
@@ -451,15 +458,119 @@
 
                 cancelEditProblemDescription();
 
-                alert('Problem description updated successfully!');
+                alert('Category details updated successfully!');
 
                 loadMyTickets();
             } else {
-                alert('Error: ' + (data.message || 'Failed to update problem description'));
+                alert('Error: ' + (data.message || 'Failed to update category details'));
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('Error updating problem description. Please try again.');
+            alert('Error updating category details. Please try again.');
+        }
+    }
+
+    // Load categories for dropdown
+    let allCategories = [];
+    async function loadCategories() {
+        try {
+            const response = await fetch('<?= base_url('technical/getAssetCategories') ?>');
+            const data = await response.json();
+
+            if (data.success) {
+                allCategories = data.categories || [];
+            }
+        } catch (error) {
+            console.error('Error loading categories:', error);
+        }
+    }
+
+    // Toggle edit mode for category
+    window.toggleEditCategory = async function() {
+        const displayDiv = document.getElementById('categoryDisplay');
+        const editDiv = document.getElementById('categoryEdit');
+        const editBtn = document.getElementById('editCategoryBtn');
+        const selectElement = document.getElementById('categorySelect');
+
+        // Load categories if not already loaded
+        if (allCategories.length === 0) {
+            await loadCategories();
+        }
+
+        // Populate dropdown
+        selectElement.innerHTML = '<option value="">Select Category</option>';
+        allCategories.forEach(cat => {
+            const option = document.createElement('option');
+            option.value = cat.cat_id;
+            option.textContent = cat.category_name;
+            selectElement.appendChild(option);
+        });
+
+        // Set current category as selected
+        if (currentTicketData && currentTicketData.cat_id) {
+            selectElement.value = currentTicketData.cat_id;
+        }
+
+        displayDiv.style.display = 'none';
+        editDiv.style.display = 'block';
+        editBtn.style.display = 'none';
+    }
+
+    // Cancel editing category
+    window.cancelEditCategory = function() {
+        const displayDiv = document.getElementById('categoryDisplay');
+        const editDiv = document.getElementById('categoryEdit');
+        const editBtn = document.getElementById('editCategoryBtn');
+
+        displayDiv.style.display = 'block';
+        editDiv.style.display = 'none';
+        editBtn.style.display = 'inline-block';
+    }
+
+    // Save category
+    window.saveCategory = async function() {
+        const selectElement = document.getElementById('categorySelect');
+        const newCategoryId = selectElement.value;
+
+        if (!newCategoryId) {
+            alert('Please select a category');
+            return;
+        }
+
+        if (!currentEditTicketId) {
+            alert('Error: Ticket ID not found');
+            return;
+        }
+
+        try {
+            const response = await fetch('<?= base_url('technical/updateTicketCategory') ?>', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    ticket_id: currentEditTicketId,
+                    cat_id: newCategoryId
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                const selectedOption = selectElement.options[selectElement.selectedIndex];
+                document.getElementById('categoryDisplay').textContent = selectedOption.textContent;
+
+                cancelEditCategory();
+
+                alert('Category updated successfully!');
+
+                loadMyTickets();
+            } else {
+                alert('Error: ' + (data.message || 'Failed to update category'));
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error updating category. Please try again.');
         }
     }
 

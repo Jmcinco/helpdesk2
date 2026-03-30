@@ -113,8 +113,10 @@
                 // Build resolution section HTML
                 let resolutionHTML = '';
 
-                if (ticketStatus === 'ESCALATED') {
+                // Show resolution form for ESCALATED or ON-GOING tickets
+                if (ticketStatus === 'ESCALATED' || ticketStatus === 'ON-GOING') {
                     const existingActionTaken = resolution ? resolution.action_taken || '' : '';
+                    const currentStatus = resolution ? resolution.status || ticketStatus : ticketStatus;
 
                     resolutionHTML = `
                         <div class="col-12 mt-4">
@@ -132,8 +134,10 @@
                         <div class="col-md-6">
                             <label class="form-label fw-bold">Update Status <span class="text-danger">*</span></label>
                             <select class="form-select" id="statusSelect">
-                                <option value="CLOSED" selected>CLOSED</option>
-                                <option value="ESCALATED">ESCALATED</option>
+                                <option value="RESOLVED" ${currentStatus === 'RESOLVED' ? 'selected' : ''}>RESOLVED</option>
+                                <option value="CLOSED" ${currentStatus === 'CLOSED' ? 'selected' : ''}>CLOSED</option>
+                                <option value="ESCALATED" ${currentStatus === 'ESCALATED' ? 'selected' : ''}>ESCALATED</option>
+                                <option value="ON-GOING" ${currentStatus === 'ON-GOING' ? 'selected' : ''}>ON-GOING</option>
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -373,6 +377,7 @@
             formData.append('ticket_id', ticketId);
             formData.append('action_taken', actionTaken);
             formData.append('status', status);
+            formData.append('source_of_request', 'System');
 
             const response = await fetch('<?= base_url('head/saveTicketSupport') ?>', {
                 method: 'POST',

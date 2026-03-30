@@ -7,9 +7,9 @@ use CodeIgniter\Router\RouteCollection;
  */
 $routes->get('/', 'Home::index');
 
-$routes->get('auth/test-session', 'AuthController::testSession');
 $routes->get('auth/login', 'AuthController::login');
 $routes->post('auth/login', 'AuthController::login');
+$routes->get('auth/login', 'AuthController::login');
 $routes->get('auth/googleLogin', 'AuthController::googleLogin');
 $routes->get('googleLogout', 'AuthController::googleLogout');
 $routes->get('auth/googleCallBack', 'AuthController::googleCallBack');
@@ -28,6 +28,7 @@ $routes->get('employee/printTSRForm/(:num)', 'EmployeeController::printTSRForm/$
 
 // Client Feedback Routes
 $routes->get('ClientFeedback', 'EmployeeController::clientFeedback');
+$routes->get('employee/clientFeedback', 'EmployeeController::clientFeedback');
 $routes->get('employee/getClosedTickets', 'EmployeeController::getClosedTickets');
 $routes->post('employee/submitFeedback', 'EmployeeController::submitFeedback');
 $routes->get('employee/getFeedback/(:num)', 'EmployeeController::getFeedback/$1');
@@ -51,6 +52,7 @@ $routes->post('acceptTicket/(:num)', 'TechnicalController::acceptTicket/$1');
 $routes->post('technical/saveTicketSupport', 'TechnicalController::saveTicketSupport');
 $routes->post('technical/updateTicketStatus', 'TechnicalController::updateTicketStatus');
 $routes->post('technical/updateProblemDescription', 'TechnicalController::updateProblemDescription');
+$routes->post('technical/updateTicketCategory', 'TechnicalController::updateTicketCategory');
 $routes->get('technical/printTSRForm/(:num)', 'TechnicalController::printTSRForm/$1');
 
 // Technical Team Notification Routes
@@ -73,11 +75,14 @@ $routes->get('technical/getAssetCategories', 'TechnicalController::getAssetCateg
 $routes->get('technical/getBrands', 'TechnicalController::getBrands');
 $routes->get('technical/getOperatingSystems', 'TechnicalController::getOperatingSystems');
 $routes->get('technical/getHardwareTypes', 'TechnicalController::getHardwareTypes');
+$routes->get('technical/getAssetCustomFields', 'TechnicalController::getAssetCustomFields');
+$routes->get('technical/getCustomFieldLookupOptions/(:num)', 'TechnicalController::getCustomFieldLookupOptions/$1');
 $routes->get('technical/searchUsers', 'TechnicalController::searchUsers');
 $routes->post('technical/createAsset', 'TechnicalController::createAsset');
 $routes->post('technical/updateAsset', 'TechnicalController::updateAsset');
 $routes->delete('technical/deleteAsset/(:num)', 'TechnicalController::deleteAsset/$1');
 $routes->post('technical/publishKnowledgeBase', 'TechnicalController::publishKnowledgeBase');
+$routes->get('technical/getAssetDetails/(:num)', 'TechnicalController::getAssetDetails/$1');
 // Subject-level publishing routes
 $routes->post('technical/publishSubject', 'TechnicalController::publishSubject');
 $routes->post('technical/unpublishSubject', 'TechnicalController::unpublishSubject');
@@ -131,15 +136,17 @@ $routes->get('admin/getUserDetails/(:num)', 'AdminController::getUserDetails/$1'
 $routes->post('admin/createUser', 'AdminController::createUser');
 $routes->post('admin/updateUser', 'AdminController::updateUser');
 
-$routes->get('DataManagement', 'TechnicalController::dataManagement');
-$routes->get('technical/getAssetDetails/(:num)', 'TechnicalController::getAssetDetails/$1');
-$routes->get('technical/getAssetCustomFields', 'TechnicalController::getAssetCustomFields');
-$routes->post('technical/createAssetCustomField', 'TechnicalController::createAssetCustomField');
-$routes->post('technical/updateAssetCustomField', 'TechnicalController::updateAssetCustomField');
-$routes->delete('technical/deleteAssetCustomField/(:num)', 'TechnicalController::deleteAssetCustomField/$1');
-$routes->get('technical/getCustomFieldLookupOptions/(:num)', 'TechnicalController::getCustomFieldLookupOptions/$1');
+// Admin Routes - Data Management
+$routes->get('DataManagement', 'AdminController::dataManagement');
+$routes->get('admin/getAssetDetails/(:num)', 'AdminController::getAssetDetails/$1');
+$routes->get('admin/getAssetCategories', 'AdminController::getAssetCategories');
+$routes->get('admin/getAssetCustomFields', 'AdminController::getAssetCustomFields');
+$routes->post('admin/createAssetCustomField', 'AdminController::createAssetCustomField');
+$routes->post('admin/updateAssetCustomField', 'AdminController::updateAssetCustomField');
+$routes->delete('admin/deleteAssetCustomField/(:num)', 'AdminController::deleteAssetCustomField/$1');
+$routes->get('admin/getCustomFieldLookupOptions/(:num)', 'AdminController::getCustomFieldLookupOptions/$1');
 
-$routes->get('technical/getHardwareTypes', 'TechnicalController::getHardwareTypes');
-$routes->post('technical/createHardwareType', 'TechnicalController::createHardwareType');
-$routes->post('technical/updateHardwareType', 'TechnicalController::updateHardwareType');
-$routes->delete('technical/deleteHardwareType/(:num)', 'TechnicalController::deleteHardwareType/$1');
+$routes->get('admin/getHardwareTypes', 'AdminController::getHardwareTypes');
+$routes->post('admin/createHardwareType', 'AdminController::createHardwareType');
+$routes->post('admin/updateHardwareType', 'AdminController::updateHardwareType');
+$routes->delete('admin/deleteHardwareType/(:num)', 'AdminController::deleteHardwareType/$1');

@@ -512,6 +512,19 @@ class TechnicalController extends BaseController
         $ticketModel = new \App\Models\TicketModel();
         $notificationModel = new \App\Models\NotificationModel();
         $userId = session()->get('user_id');
+        $ongoingTicket = $ticketModel->where('accepted_by', $userId)
+                                      ->where('status', 'ON-GOING')
+                                      ->first();
+
+        if ($ongoingTicket) {
+            $ticketYear = date('Y', strtotime($ongoingTicket['date_reported']));
+            $ongoingTicketId = 'TSR-' . $ticketYear . '-' . str_pad($ongoingTicket['ticket_id'], 6, '0', STR_PAD_LEFT);
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => "You cannot accept a new ticket because you still have an ON-GOING ticket ({$ongoingTicketId}). Please resolve it first before accepting a new one.",
+            ]);
+        }
 
         $ticket = $ticketModel->find($ticketId);
         if (!$ticket) {
@@ -865,6 +878,10 @@ class TechnicalController extends BaseController
                 ],
             ]);
 
+            if ($newStatus === 'CLOSED') {
+                $this->sendClosedTicketEmail($ticketId, $ticket);
+            }
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Ticket resolution saved successfully',
@@ -884,24 +901,69 @@ class TechnicalController extends BaseController
         $json = $this->request->getJSON();
         $ticketId = $json->ticket_id ?? null;
         $problemDescription = $json->problem_description ?? null;
+        $categoryDetails = $json->category_details ?? null;
 
-        if (!$ticketId || !$problemDescription) {
+        if (!$ticketId) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Ticket ID and problem description are required',
+                'message' => 'Ticket ID is required',
             ]);
         }
 
-        if ($ticketModel->update($ticketId, ['problem_description' => $problemDescription])) {
+        $updateData = [];
+        $fieldName = '';
+
+        if ($problemDescription !== null) {
+            $updateData['problem_description'] = $problemDescription;
+            $fieldName = 'Problem description';
+        } elseif ($categoryDetails !== null) {
+            $updateData['category_details'] = $categoryDetails;
+            $fieldName = 'Category details';
+        } else {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'No data to update',
+            ]);
+        }
+
+        if ($ticketModel->update($ticketId, $updateData)) {
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Problem description updated successfully',
+                'message' => $fieldName . ' updated successfully',
             ]);
         }
 
         return $this->response->setJSON([
             'success' => false,
-            'message' => 'Failed to update problem description',
+            'message' => 'Failed to update ' . strtolower($fieldName),
+        ]);
+    }
+
+    public function updateTicketCategory()
+    {
+        $ticketModel = new \App\Models\TicketModel();
+
+        $json = $this->request->getJSON();
+        $ticketId = $json->ticket_id ?? null;
+        $catId = $json->cat_id ?? null;
+
+        if (!$ticketId || !$catId) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Ticket ID and Category ID are required',
+            ]);
+        }
+
+        if ($ticketModel->update($ticketId, ['cat_id' => $catId])) {
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Category updated successfully',
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => false,
+            'message' => 'Failed to update category',
         ]);
     }
 
@@ -2529,4 +2591,49 @@ public function deleteHardwareType($hardwareId)
         ]);
     }
 }
+
+
+    private function sendClosedTicketEmail(int $ticketId, array $ticket): void
+    {
+        try {
+            $userModel = new \App\Models\UserModel();
+            $employee = $userModel->find($ticket['user_id']);
+
+            if (!$employee || empty($employee['emailAddress'])) {
+                log_message('warning', "Cannot send email for ticket {$ticketId}: Employee email not found");
+                return;
+            }
+
+            $ticketYear = date('Y', strtotime($ticket['date_reported']));
+            $ticketIdFormatted = 'TSR-' . $ticketYear . '-' . str_pad($ticketId, 6, '0', STR_PAD_LEFT);
+
+            $employeeName = $employee['firstName'] . ' ' . $employee['lastName'];
+            $feedbackUrl = base_url('employee/clientFeedback');
+
+            $email = \Config\Services::email();
+
+            $email->setFrom('helpdesk@pia.gov.ph', 'PIA Helpdesk System');
+            $email->setTo($employee['emailAddress']);
+            $email->setSubject('Ticket Closed - Please Complete Feedback Form');
+
+            $message = "Dear {$employeeName},\n\n";
+            $message .= "Your ticket {$ticketIdFormatted} has been closed.\n\n";
+            $message .= "We would appreciate your feedback on the service you received.\n";
+            $message .= "Please take a moment to complete the Client Feedback Form by visiting:\n\n";
+            $message .= "{$feedbackUrl}\n\n";
+            $message .= "Thank you for using the PIA Helpdesk System.\n\n";
+            $message .= "Best regards,\n";
+            $message .= "PIA ICT Support Team";
+
+            $email->setMessage($message);
+
+            if ($email->send()) {
+                log_message('info', "Feedback email sent successfully for ticket {$ticketId} to {$employee['emailAddress']}");
+            } else {
+                log_message('error', "Failed to send feedback email for ticket {$ticketId}: " . $email->printDebugger(['headers']));
+            }
+        } catch (\Exception $e) {
+            log_message('error', "Error sending feedback email for ticket {$ticketId}: " . $e->getMessage());
+        }
+    }
 }

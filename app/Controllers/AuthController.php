@@ -25,26 +25,10 @@ class AuthController extends BaseController
         $this->client->setPrompt('select_account');
     }
 
-    public function testSession()
-    {
-        // Test endpoint to check if sessions are working
-        $this->session->set('test_key', 'test_value_' . time());
-        $testValue = $this->session->get('test_key');
-
-        echo "<h1>Session Test</h1>";
-        echo "<p>Session ID: " . session_id() . "</p>";
-        echo "<p>Test value set: test_value_" . time() . "</p>";
-        echo "<p>Test value retrieved: " . ($testValue ?? 'NULL') . "</p>";
-        echo "<p>All session data: <pre>" . print_r($this->session->get(), true) . "</pre></p>";
-        echo "<p>Session save path: " . session_save_path() . "</p>";
-        echo "<p>Cookie params: <pre>" . print_r(session_get_cookie_params(), true) . "</pre></p>";
-        die();
-    }
-
     public function login()
     {
         // Handle GET request (show login page)
-        if ($this->request->getMethod() === 'get') {
+        if ($this->request->getMethod() === 'GET') {
             if ($this->request->getGet('session_expired') === '1') {
                 $this->session->destroy();
             }
@@ -52,7 +36,7 @@ class AuthController extends BaseController
             return view('Login');
         }
 
-        if ($this->request->getMethod() === 'post') {
+        if ($this->request->getMethod() === 'POST') {
             $email = $this->request->getPost('email');
             $password = $this->request->getPost('password');
 
