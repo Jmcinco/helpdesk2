@@ -570,18 +570,29 @@ class EmployeeController extends BaseController
         $userId = session()->get('user_id');
 
         // Get tickets that are CLOSED and belong to the current user
-        $tickets = $ticketModel->select('tbl_ticket.*, tblcategory.category_name, tblticket_support.datetime_resolved')
+        // Include the name of the technical team member who accepted/closed the ticket
+        $tickets = $ticketModel->select('tbl_ticket.*, tblcategory.category_name, tblticket_support.datetime_resolved,
+                                        acceptedBy.firstName as accepted_firstName,
+                                        acceptedBy.lastName as accepted_lastName')
                               ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
                               ->join('tblticket_support', 'tblticket_support.ticket_id = tbl_ticket.ticket_id', 'left')
+                              ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
                               ->where('tbl_ticket.user_id', $userId)
                               ->where('tbl_ticket.status', 'CLOSED')
                               ->orderBy('tblticket_support.datetime_resolved', 'DESC')
                               ->findAll();
 
-        // Check if each ticket has feedback
+        // Check if each ticket has feedback and format the accepted by name
         foreach ($tickets as &$ticket) {
             $feedback = $feedbackModel->where('ticket_id', $ticket['ticket_id'])->first();
             $ticket['has_feedback'] = $feedback ? true : false;
+
+            // Format the name of the technical team member who closed the ticket
+            if ($ticket['accepted_firstName'] && $ticket['accepted_lastName']) {
+                $ticket['accepted_name'] = $ticket['accepted_firstName'] . ' ' . $ticket['accepted_lastName'];
+            } else {
+                $ticket['accepted_name'] = 'N/A';
+            }
         }
 
         return $this->response->setJSON([

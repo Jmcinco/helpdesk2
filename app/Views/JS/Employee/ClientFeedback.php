@@ -4,7 +4,73 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Submit feedback button
     document.getElementById('submitFeedbackBtn').addEventListener('click', submitFeedback);
+
+    // Add event listeners for CC1 radio buttons
+    const cc1Radios = document.querySelectorAll('input[name="cc1"]');
+    cc1Radios.forEach(radio => {
+        radio.addEventListener('change', handleCC1Change);
+    });
 });
+
+/**
+ * Handle CC1 radio button changes
+ * If option 4 is selected, disable CC2 and CC3 and select N/A
+ */
+function handleCC1Change(event) {
+    const selectedValue = event.target.value;
+    const cc2Radios = document.querySelectorAll('input[name="cc2"]');
+    const cc3Radios = document.querySelectorAll('input[name="cc3"]');
+
+    if (selectedValue === '4') {
+        // Option 4: "I do not know what a CC is, and I did not see one in this office"
+        // Disable CC2 and CC3, and select N/A (value 5 for CC2, value 4 for CC3)
+
+        // Disable and select N/A for CC2
+        cc2Radios.forEach(radio => {
+            radio.disabled = true;
+            if (radio.value === '5') { // N/A option
+                radio.checked = true;
+            } else {
+                radio.checked = false;
+            }
+        });
+
+        // Disable and select N/A for CC3
+        cc3Radios.forEach(radio => {
+            radio.disabled = true;
+            if (radio.value === '4') { // N/A option
+                radio.checked = true;
+            } else {
+                radio.checked = false;
+            }
+        });
+
+        // Add visual indication that these sections are disabled
+        const cc2Parent = document.querySelector('input[name="cc2"]')?.closest('.mb-3');
+        const cc3Parent = document.querySelector('input[name="cc3"]')?.closest('.mb-3');
+        if (cc2Parent) cc2Parent.style.opacity = '0.6';
+        if (cc3Parent) cc3Parent.style.opacity = '0.6';
+
+    } else {
+        // Options 1-3: Enable CC2 and CC3
+        cc2Radios.forEach(radio => {
+            radio.disabled = false;
+        });
+
+        cc3Radios.forEach(radio => {
+            radio.disabled = false;
+        });
+
+        // Remove visual indication
+        const cc2Parent = document.querySelector('input[name="cc2"]')?.closest('.mb-3');
+        const cc3Parent = document.querySelector('input[name="cc3"]')?.closest('.mb-3');
+        if (cc2Parent) cc2Parent.style.opacity = '1';
+        if (cc3Parent) cc3Parent.style.opacity = '1';
+    }
+}
+
+// Store tickets data globally to access ticket information when opening feedback form
+let ticketsData = [];
 
 function loadClosedTickets() {
     fetch('<?= base_url('employee/getClosedTickets') ?>')
@@ -14,6 +80,9 @@ function loadClosedTickets() {
             tbody.innerHTML = '';
 
             if (data.success && data.tickets.length > 0) {
+                // Store tickets data globally
+                ticketsData = data.tickets;
+
                 data.tickets.forEach(ticket => {
                     const ticketDate = new Date(ticket.date_reported);
                     const year = ticketDate.getFullYear();
@@ -67,9 +136,36 @@ function loadClosedTickets() {
 }
 
 function openFeedbackForm(ticketId) {
-    document.getElementById('ticket_id').value = ticketId;
+    // Reset the form first
     document.getElementById('feedbackForm').reset();
-    document.getElementById('ticket_id').value = ticketId; // Reset clears it, so set again
+
+    // Set the ticket ID after reset
+    document.getElementById('ticket_id').value = ticketId;
+
+    // Reset CC2 and CC3 to enabled state
+    const cc2Radios = document.querySelectorAll('input[name="cc2"]');
+    const cc3Radios = document.querySelectorAll('input[name="cc3"]');
+
+    cc2Radios.forEach(radio => radio.disabled = false);
+    cc3Radios.forEach(radio => radio.disabled = false);
+
+    // Remove visual indication
+    const cc2Parent = document.querySelector('input[name="cc2"]')?.closest('.mb-3');
+    const cc3Parent = document.querySelector('input[name="cc3"]')?.closest('.mb-3');
+    if (cc2Parent) cc2Parent.style.opacity = '1';
+    if (cc3Parent) cc3Parent.style.opacity = '1';
+
+    // Find the ticket data and auto-fill PIA Office field AFTER reset
+    // Convert ticketId to number to ensure proper comparison
+    const numericTicketId = parseInt(ticketId);
+    const ticket = ticketsData.find(t => parseInt(t.ticket_id) === numericTicketId);
+
+    if (ticket && ticket.accepted_name) {
+        const piaOfficeInput = document.querySelector('input[name="pia_office"]');
+        if (piaOfficeInput) {
+            piaOfficeInput.value = `PIA - MISD : ${ticket.accepted_name}`;
+        }
+    }
 
     const modal = new bootstrap.Modal(document.getElementById('feedbackModal'));
     modal.show();

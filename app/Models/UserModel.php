@@ -99,4 +99,15 @@ class UserModel extends Model
 
         return $roleNames[$role] ?? $role;
     }
+
+    public function getTeamRoleByHeadRole(string $headRole): ?string
+    {
+        $headToTeamMap = [
+            'SDTH' => 'SDT',
+            'DMTH' => 'DMT',
+            'NMTH' => 'NMT'
+        ];
+
+        return $headToTeamMap[$headRole] ?? null;
+    }
 }

@@ -23,15 +23,36 @@ class HeadController extends BaseController
           exit();
        }
     }
+
+    private function setUserSessionDetails(): void
+    {
+        $user = $this->userModel->getUserWithDivision(session()->get('user_id'));
+
+        if ($user) {
+            $fullName = trim($user['lastName'] . ', ' . $user['firstName'] . ' ' . ($user['middleInitial'] ?? ''));
+            $roleDisplayName = $this->userModel->getRoleDisplayName($user['role']);
+
+            session()->set([
+                'name'            => $fullName,
+                'firstName'       => $user['firstName'],
+                'lastName'        => $user['lastName'],
+                'middleInitial'   => $user['middleInitial'] ?? '',
+                'div_id'          => $user['div_id'] ?? '',
+                'divisionName'    => $user['divisionName'] ?? 'N/A',
+                'roleDisplayName' => $roleDisplayName,
+            ]);
+        }
+    }
+
     public function index()
     {
-        $this->userModel->updateUserSession(session()->get('user_id'));
+        $this->setUserSessionDetails();
         return view('/HeadDashboard');
     }
 
     public function allTickets()
     {
-        $this->userModel->updateUserSession(session()->get('user_id'));
+        $this->setUserSessionDetails();
         return view('Head/AllTicket');
     }
 
@@ -93,7 +114,7 @@ class HeadController extends BaseController
 
     public function escalatedTickets()
     {
-        $this->userModel->updateUserSession(session()->get('user_id'));
+        $this->setUserSessionDetails();
         return view('Head/EscalatedTicketDashboard');
     }
 
@@ -313,7 +334,7 @@ class HeadController extends BaseController
 
     public function knowledgeBaseApproval()
     {
-        $this->userModel->updateUserSession(session()->get('user_id'));
+        $this->setUserSessionDetails();
         return view('Head/KnowledgeBasedApproval');
     }
 

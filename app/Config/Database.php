@@ -26,9 +26,9 @@ class Database extends Config
      */
     public array $default = [
         'DSN'          => '',
-        'hostname'     => 'staging-db.pia.gov.ph',
-        'username'     => 'misd03',
-        'password'     => 'PIA_misd2026',
+        'hostname'     => 'localhost',
+        'username'     => 'root',
+        'password'     => '',
         'database'     => 'helpdesk_db',
         'DBDriver'     => 'MySQLi',
         'DBPrefix'     => '',

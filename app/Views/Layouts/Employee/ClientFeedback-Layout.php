@@ -87,6 +87,11 @@
       box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
     }
 
+    #feedbackModal input[readonly] {
+      background-color: #e9ecef;
+      cursor: not-allowed;
+    }
+
     #feedbackModal .form-control {
       font-size: 0.9rem;
     }

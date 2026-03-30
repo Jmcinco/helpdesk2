@@ -131,7 +131,7 @@
           <div class="row mb-3">
             <div class="col-md-8">
               <label class="section-label">PIA Office visited/transacted with:</label>
-              <input type="text" class="form-control" name="pia_office">
+              <input type="text" class="form-control" name="pia_office" readonly>
             </div>
             <div class="col-md-4">
               <label class="section-label">Date:</label>
