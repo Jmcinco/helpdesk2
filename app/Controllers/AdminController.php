@@ -681,6 +681,7 @@ class AdminController extends BaseController
                 : null,
             'hardware_type_filter'  => $hardwareTypeFilter,
             'is_required'         => $this->request->getPost('is_required') ? 1 : 0,
+            'is_immutable'        => $this->request->getPost('is_immutable') ? 1 : 0,
             'is_active'           => $this->request->getPost('is_active') ? 1 : 0,
             'sort_order'          => (int) ($this->request->getPost('sort_order') ?: 0),
         ];
@@ -707,8 +708,23 @@ class AdminController extends BaseController
 
         $db = \Config\Database::connect();
 
+        // Check if field name exists within the same category and hardware type filter
         $existingQuery = $db->table('tblasset_custom_fields')
-            ->where('field_name', $data['field_name']);
+            ->where('field_name', $data['field_name'])
+            ->where('category_id', $data['category_id']);
+
+        // Compare hardware_type_filter (can be NULL, empty, or comma-separated IDs)
+        $hardwareFilter = $data['hardware_type_filter'] ?? null;
+        if ($hardwareFilter === null || $hardwareFilter === '') {
+            // Field applies to all hardware types in this category
+            $existingQuery->groupStart()
+                ->where('hardware_type_filter IS NULL', null, false)
+                ->orWhere('hardware_type_filter', '')
+                ->groupEnd();
+        } else {
+            // Field applies to specific hardware types
+            $existingQuery->where('hardware_type_filter', $hardwareFilter);
+        }
 
         if ($isUpdate && $fieldId) {
             $existingQuery->where('field_id !=', $fieldId);
@@ -716,7 +732,7 @@ class AdminController extends BaseController
 
         $exists = $existingQuery->countAllResults();
         if ($exists > 0) {
-            $message = 'Field name already exists';
+            $message = 'Field name already exists for this category and hardware type combination';
             return false;
         }
 
@@ -822,6 +838,112 @@ class AdminController extends BaseController
             ]);
         }
     }
+
+    // ========================
+    // DEFAULT FIELDS CONFIG
+    // ========================
+
+    public function getDefaultFieldsConfig()
+    {
+        try {
+            $categoryId = $this->request->getGet('category_id');
+            $hardwareTypeId = $this->request->getGet('hardware_type_id');
+
+            if (empty($categoryId)) {
+                // Clear any output buffers
+                while (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
+
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Category ID is required',
+                ]);
+            }
+
+            $configModel = new \App\Models\DefaultFieldConfigModel();
+            $configs = $configModel->getConfigsByScope((int)$categoryId, $hardwareTypeId ? (int)$hardwareTypeId : null);
+
+            // Clear any output buffers
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'configs' => $configs,
+            ]);
+        } catch (\Exception $e) {
+            log_message('error', 'Error in getDefaultFieldsConfig: ' . $e->getMessage());
+
+            // Clear any output buffers
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to load default field configurations',
+            ]);
+        }
+    }
+
+    public function updateDefaultFieldConfig()
+    {
+        try {
+            $categoryId = $this->request->getPost('category_id');
+            $hardwareTypeId = $this->request->getPost('hardware_type_id');
+            $fieldName = $this->request->getPost('field_name');
+            $isEnabled = $this->request->getPost('is_enabled') ? 1 : 0;
+            $isImmutable = $this->request->getPost('is_immutable') ? 1 : 0;
+
+            if (empty($categoryId) || empty($fieldName)) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Category ID and Field name are required',
+                ]);
+            }
+
+            $configModel = new \App\Models\DefaultFieldConfigModel();
+
+            $data = [
+                'is_enabled' => $isEnabled,
+                'is_immutable' => $isImmutable,
+            ];
+
+            $result = $configModel->updateFieldConfig(
+                (int)$categoryId,
+                $hardwareTypeId ? (int)$hardwareTypeId : null,
+                $fieldName,
+                $data
+            );
+
+            if ($result) {
+                return $this->response->setJSON([
+                    'success' => true,
+                    'message' => 'Default field configuration updated successfully',
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to update default field configuration',
+            ]);
+
+        } catch (\Exception $e) {
+            log_message('error', 'Error in updateDefaultFieldConfig for field ' . ($fieldName ?? 'unknown') . ': ' . $e->getMessage());
+            log_message('error', 'Stack trace: ' . $e->getTraceAsString());
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to update: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    // ========================
+    // CUSTOM FIELDS
+    // ========================
 
     public function deleteAssetCustomField($fieldId)
     {
@@ -1097,4 +1219,5 @@ class AdminController extends BaseController
             ]);
         }
     }
+
 }

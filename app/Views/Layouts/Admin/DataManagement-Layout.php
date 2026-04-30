@@ -415,6 +415,111 @@
                 right: -120px;
             }
         }
+
+        /* Button Styles - Black & White Theme */
+        .btn-primary {
+            background-color: var(--text-primary) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--bg-white) !important;
+        }
+
+        .btn-primary:hover {
+            background-color: #333333 !important;
+            border-color: #333333 !important;
+            color: var(--bg-white) !important;
+        }
+
+        .btn-success {
+            background-color: var(--bg-white) !important;
+            border: 2px solid var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-success:hover {
+            background-color: var(--gray-light) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-secondary {
+            background-color: var(--gray-light) !important;
+            border: 1px solid var(--gray-border) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--gray-border) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-danger {
+            background-color: var(--bg-white) !important;
+            border: 2px solid var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-danger:hover {
+            background-color: var(--text-primary) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--bg-white) !important;
+        }
+
+        .btn-warning {
+            background-color: var(--bg-white) !important;
+            border: 2px solid var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-warning:hover {
+            background-color: var(--gray-light) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-info {
+            background-color: var(--bg-white) !important;
+            border: 1px solid var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-info:hover {
+            background-color: var(--gray-light) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-outline-primary {
+            background-color: transparent !important;
+            border: 2px solid var(--text-primary) !important;
+            color: var(--text-primary) !important;
+        }
+
+        .btn-outline-primary:hover {
+            background-color: var(--text-primary) !important;
+            border-color: var(--text-primary) !important;
+            color: var(--bg-white) !important;
+        }
+
+        /* Small button adjustments */
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+        }
+
+        /* Action buttons in tables */
+        .btn-action {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .btn-action i {
+            font-size: 1rem;
+        }
+
     </style>
 
     <?= $this->renderSection('styles') ?>

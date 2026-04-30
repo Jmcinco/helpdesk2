@@ -497,6 +497,12 @@
                             <span>Knowledge Base</span>
                         </a>
                     </li>
+                    <li>
+                        <a href="<?= base_url('employee/cpmSubmission') ?>">
+                            <i class="bx bx-check-square"></i>
+                            <span>CPM Submission</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
             <div class="sidebar-menu-bottom">

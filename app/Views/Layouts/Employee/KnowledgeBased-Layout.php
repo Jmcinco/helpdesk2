@@ -993,6 +993,12 @@
                             <span>Knowledge Base</span>
                         </a>
                     </li>
+                    <li>
+                        <a href="<?= base_url('employee/cpmSubmission') ?>">
+                            <i class="bx bx-check-square"></i>
+                            <span>CPM Submission</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
             <div class="sidebar-menu-bottom">
@@ -1001,7 +1007,7 @@
                         <i class="bx bx-user"></i>
                         <span>Profile</span>
                     </a>
-                    <a href="<?= base_url('auth/logout') ?>" title="Logout">
+                    <a href="<?= base_url('googleLogout') ?>" title="Logout">
                         <i class="bx bx-log-out"></i>
                         <span>Logout</span>
                     </a>

@@ -45,7 +45,7 @@ async function loadUsers() {
 function updateStatistics() {
     const totalUsers = allUsers.length;
     const employees = allUsers.filter(u => u.role === 'E' || u.role === 'DC').length;
-    const technical = allUsers.filter(u => ['NMT', 'SDT', 'DMT', 'NMTH', 'SDTH', 'DMTH'].includes(u.role)).length;
+    const technical = allUsers.filter(u => ['NMT', 'SDT', 'DMT', 'NMTH', 'SDTH', 'DMTH', 'CMT2'].includes(u.role)).length;
     const admins = allUsers.filter(u => u.role === 'A').length;
 
     document.getElementById('totalUsersCount').textContent = totalUsers;
@@ -121,6 +121,7 @@ function getRoleInfo(role) {
     const roleMap = {
         'E': { label: 'Employee', class: 'badge-employee' },
         'DC': { label: 'Employee', class: 'badge-employee' },
+        'CMT2': { label: 'CMT2', class: 'badge-cmt' },
         'NMT': { label: 'NMT', class: 'badge-technical' },
         'SDT': { label: 'SDT', class: 'badge-technical' },
         'DMT': { label: 'DMT', class: 'badge-technical' },

@@ -128,6 +128,8 @@
                     <select class="form-select" id="filterStatus">
                         <option value="">All Status</option>
                         <option value="OPEN">Open</option>
+                        <option value="ON-GOING">On-Going</option>
+                        <option value="ESCALATED">Escalated</option>
                         <option value="CLOSED">Closed</option>
                     </select>
                 </div>

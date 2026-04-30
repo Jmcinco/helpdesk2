@@ -40,15 +40,16 @@ class TicketSupportModel extends Model
 
         $existingSupport = $this->where('ticket_id', $ticketId)->first();
 
-        if ($existingSupport) {
-            $updateData = [
-                'staff_id' => $userId,
-                'action_taken' => $actionTaken,
-                'source_of_request' => $sourceOfRequest ?: 'System',
-                'datetime_resolved' => $datetimeResolved,
-                'status' => $status ?: 'RESOLVED'
-            ];
-            $saved = $this->update($existingSupport['support_id'], $updateData);
+if ($existingSupport) {
+    $updateData = [
+        'staff_id' => $userId,
+        'action_taken' => $actionTaken,
+        'source_of_request' => $sourceOfRequest ?: 'System',
+        'datetime_resolved' => $datetimeResolved,
+        'status' => $status ?: 'RESOLVED',
+        'accepted_by' => $userId   // ← ADD THIS LINE
+    ];
+    $saved = $this->update($existingSupport['support_id'], $updateData);
         } else {
             $ticketModel = new TicketModel();
             $responseTimeFormatted = '0 seconds';

@@ -89,6 +89,18 @@
         <div class="col-md-6 col-xl-4">
             <div class="card management-card">
                 <div class="card-body">
+                    <h5><i class="bx bx-cog"></i> Default Fields</h5>
+                    <p>Configure default ICT asset fields (Property Number, Serial Number, Status, End User).</p>
+                    <button type="button" class="btn btn-dark" onclick="openDefaultFieldsModal()">
+                        Manage Default Fields
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-4">
+            <div class="card management-card">
+                <div class="card-body">
                     <h5><i class="bx bx-list-plus"></i> Asset Custom Fields</h5>
                     <p>Manage dynamic custom fields including lookup fields and hardware-based field visibility.</p>
                     <button type="button" class="btn btn-dark" onclick="openCustomFieldsModal()">
@@ -107,6 +119,64 @@
                         Manage Hardware Types
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-4">
+            <div class="card management-card">
+                <div class="card-body">
+                    <h5><i class="bx bx-server"></i> Data Center Monitoring</h5>
+                    <p>Monitor and record data center physical infrastructure, airflow, and power backup status.</p>
+                    <a href="<?= base_url('DataCenterMonitoring') ?>" class="btn btn-dark">
+                        Open Data Center Monitoring
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DEFAULT FIELDS MODAL -->
+<div class="modal fade" id="defaultFieldsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header" style="background: #000; color: #fff;">
+                <h5 class="modal-title"><i class="bx bx-cog"></i> Default Fields Configuration</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="bx bx-info-circle"></i>
+                    <strong>Configure Default Fields:</strong>
+                    <ul class="mb-0 mt-2">
+                        <li><strong>Enabled:</strong> Field will be visible in ICT Assets Creation forms.</li>
+                        <li><strong>Disabled:</strong> Field will be hidden from ICT Assets Creation forms.</li>
+                        <li><strong>Immutable:</strong> Field can be set during creation but cannot be edited afterward.</li>
+                    </ul>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead style="background: #000; color: #fff;">
+                            <tr>
+                                <th>Field Name</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center">Immutable</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="defaultFieldsTableBody">
+                            <tr>
+                                <td colspan="4" class="text-center text-muted">Loading default fields...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -171,6 +241,86 @@
                                     <option value="">Select Hardware Type</option>
                                 </select>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Default ICT Asset Fields Configuration -->
+                <div class="card section-card mb-3" id="defaultFieldsConfigCard" style="display:none;">
+                    <div class="card-header">
+                        <strong>Default ICT Asset Fields Configuration</strong>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">
+                            Configure visibility and editability of default asset fields for the selected category and hardware type.
+                        </p>
+                        <table class="table table-bordered table-sm">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Field Label</th>
+                                    <th class="text-center" style="width: 120px;">Enabled</th>
+                                    <th class="text-center" style="width: 120px;">Immutable</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Property Number</td>
+                                    <td class="text-center">
+                                        <div class="form-check form-switch d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_property_enabled" checked>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="form-check d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_property_immutable">
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Serial Number</td>
+                                    <td class="text-center">
+                                        <div class="form-check form-switch d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_serial_enabled" checked>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="form-check d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_serial_immutable">
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Status</td>
+                                    <td class="text-center">
+                                        <div class="form-check form-switch d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_status_enabled" checked>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="form-check d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_status_immutable">
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>End User</td>
+                                    <td class="text-center">
+                                        <div class="form-check form-switch d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_enduser_enabled" checked>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="form-check d-flex justify-content-center">
+                                            <input class="form-check-input" type="checkbox" id="cfm_enduser_immutable">
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="text-end">
+                            <button type="button" class="btn btn-dark btn-sm" onclick="saveDefaultFieldsConfiguration()">
+                                <i class="bx bx-save"></i> Save Default Fields Configuration
+                            </button>
                         </div>
                     </div>
                 </div>

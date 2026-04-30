@@ -183,6 +183,48 @@
             font-size: 1.25rem;
         }
 
+        /* Dropdown Styles */
+        .menu-dropdown {
+            position: relative;
+        }
+        .menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+}
+.menu-toggle .bx-chevron-down {
+    transition: transform 0.3s ease;
+    font-size: 1.25rem;
+}
+.menu-toggle.open .bx-chevron-down {
+    transform: rotate(180deg);
+}
+
+        .dropdown-menu-custom {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            background: var(--gray-light);
+        }
+
+        .dropdown-menu-custom.open {
+            max-height: 500px;
+        }
+
+        .dropdown-menu-custom a {
+            padding-left: 3.5rem;
+            font-size: 0.9rem;
+        }
+
+        .dropdown-menu-custom a:hover {
+            padding-left: 4rem;
+        }
+
+        .dropdown-menu-custom a.active {
+            border-left: 4px solid var(--text-primary);
+        }
+
         /* Profile and Logout Row */
         .profile-logout-row {
             display: flex;
@@ -520,14 +562,60 @@
                             <span>ICT Assets</span>
                         </a>
                     </li>
-                </ul>            </div>
+                    <li>
+                        <a href="<?= base_url('technical/clientFeedback') ?>">
+                            <i class="bx bx-clipboard"></i>
+                            <span>Client Feedback</span>
+                        </a>
+                    </li>
+                    <li class="menu-dropdown">
+                        <a class="menu-toggle" onclick="toggleMonitoringDropdown(event)">
+                            <i class="bx bx-desktop"></i>
+                            <span>Monitoring</span>
+                            <i class="bx bx-chevron-down"></i>
+                        </a>
+                        <ul class="dropdown-menu-custom">
+                            <li>
+                                <a href="<?= base_url('DataCenterMonitoring') ?>">
+                                    <i class="bx bx-server"></i>
+                                    <span>Data Center Monitoring</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?= base_url('FirewallMonitoring') ?>">
+                                    <i class="bx bx-shield-alt-2"></i>
+                                    <span>Firewall Monitoring</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?= base_url('ApplicationServerMonitoring') ?>">
+                                    <i class="bx bx-chip"></i>
+                                    <span>Application Server Monitoring</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?= base_url('NetworkServerMonitoring') ?>">
+                                    <i class="bx bx-network-chart"></i>
+                                    <span>Network Server Monitoring</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?= base_url('NetworkSwitchMonitoring') ?>">
+                                    <i class="bx bx-sitemap"></i>
+                                    <span>Network Switch Monitoring</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
             <div class="sidebar-menu-bottom">
                 <div class="profile-logout-row">
                     <a href="<?= base_url('profile') ?>" title="Profile">
                         <i class="bx bx-user"></i>
                         <span>Profile</span>
                     </a>
-                    <a href="<?= base_url('auth/logout') ?>" title="Logout">
+                    <a href="<?= base_url('googleLogout') ?>" title="Logout">
                         <i class="bx bx-log-out"></i>
                         <span>Logout</span>
                     </a>
@@ -550,7 +638,15 @@
 <script src="https://unpkg.com/quill-blot-formatter@1.0.5/dist/quill-blot-formatter.min.js"></script>
 
 <script>
+    // Toggle Monitoring Dropdown
+    function toggleMonitoringDropdown(event) {
+        event.preventDefault();
+        const toggle = event.currentTarget;
+        const menu = toggle.nextElementSibling;
 
+        toggle.classList.toggle('open');
+        menu.classList.toggle('open');
+    }
 </script>
 <?= $this->renderSection('scripts') ?>
 

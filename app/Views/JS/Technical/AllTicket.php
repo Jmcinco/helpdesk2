@@ -256,6 +256,73 @@ document.addEventListener('DOMContentLoaded', function() {
                             </div>
                         </div>
                         ` : ''}
+${ticket.status === 'CLOSED' && ticket.datetime_resolved ? `
+<hr>
+<div class="row mb-3">
+    <div class="col-md-12">
+        <h6 class="text-muted mb-2"><i class="bx bx-check-circle"></i> Resolution Information</h6>
+    </div>
+    <div class="col-md-6">
+        <p class="mb-1"><small class="text-muted">Date and Time Resolved</small></p>
+        <p class="mb-0">${new Date(ticket.datetime_resolved).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        })}</p>
+    </div>
+    <div class="col-md-6">
+        <p class="mb-1"><small class="text-muted">Resolved By</small></p>
+        <p class="mb-0">${ticket.resolved_by_name || 'N/A'}</p>
+    </div>
+    <div class="col-md-12 mt-3">
+        <p class="mb-1"><small class="text-muted">Action Taken</small></p>
+        <p class="mb-0">${ticket.action_taken || 'N/A'}</p>
+    </div>
+</div>
+` : ''}
+
+                        ${ticket.status === 'ESCALATED' && (ticket.action_taken || ticket.datetime_resolved || ticket.resolved_by_name) ? `
+                        <hr>
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <h6 class="text-muted mb-2"><i class="bx bx-error-alt"></i> Escalation Information</h6>
+                            </div>
+                            ${ticket.resolved_by_name ? `
+                            <div class="col-md-6">
+                                <p class="mb-1"><small class="text-muted">Resolved By (Head)</small></p>
+                                <p class="mb-0"><strong>${ticket.resolved_by_name}</strong></p>
+                            </div>
+                            ` : ''}
+                            ${ticket.datetime_resolved ? `
+                            <div class="col-md-6">
+                                <p class="mb-1"><small class="text-muted">Date and Time Escalated</small></p>
+                                <p class="mb-0">${new Date(ticket.datetime_resolved).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit'
+                                })}</p>
+                            </div>
+                            ` : ''}
+                            ${ticket.accepted_firstName && ticket.accepted_lastName ? `
+                            <div class="col-md-6">
+                                <p class="mb-1"><small class="text-muted">Escalated To</small></p>
+                                <p class="mb-0">Technical Head</p>
+                            </div>
+                            ` : ''}
+                            ${ticket.action_taken ? `
+                            <div class="col-md-12 mt-3">
+                                <p class="mb-1"><small class="text-muted">Reason for Escalation</small></p>
+                                <p class="mb-0">${ticket.action_taken}</p>
+                            </div>
+                            ` : ''}
+                        </div>
+                        ` : ''}
                     </div>
                 `;
 

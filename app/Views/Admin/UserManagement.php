@@ -151,6 +151,10 @@
         font-weight: 600;
         text-transform: uppercase;
     }
+    .badge-cmt {
+    background: #fff3e0;
+    color: #e65100;
+}
 
     .badge-employee {
         background: #e3f2fd;
@@ -416,6 +420,7 @@
                                 <option value="E">Employee</option>
                                 <option value="NMT">Network Management Team</option>
                                 <option value="SDT">Software Development Team</option>
+                                <option value="CMT2">Computer Maintenance Technologist II</option>
                                 <option value="DMT">Data Management Team</option>
                                 <option value="NMTH">Network Management Head</option>
                                 <option value="SDTH">Software Development Head</option>
@@ -517,6 +522,7 @@
                                 <option value="">Select Role</option>
                                 <option value="E">Employee</option>
                                 <option value="NMT">Network Management Team</option>
+                                <option value="CMT2">Computer Maintenance Technologist II</option>
                                 <option value="SDT">Software Development Team</option>
                                 <option value="DMT">Data Management Team</option>
                                 <option value="NMTH">Network Management Head</option>

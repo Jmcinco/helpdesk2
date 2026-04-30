@@ -27,7 +27,9 @@ class EmployeeController extends BaseController
 
     public function employeeDashboard()
     {
-        $user = $this->userModel->getUserWithDivision(session()->get('user_id'));
+        $userId = session()->get('user_id');
+        $user = $this->userModel->getUserWithDivision($userId);
+
         if ($user) {
             $fullName = trim($user['lastName'] . ', ' . $user['firstName'] . ' ' . ($user['middleInitial'] ?? ''));
             $roleDisplayName = $this->userModel->getRoleDisplayName($user['role']);
@@ -43,9 +45,38 @@ class EmployeeController extends BaseController
             ]);
         }
 
-        $employees = $this->userModel->getUsersByRoleCategory('Employee');
+        // Get assets assigned to this user
+        $db = \Config\Database::connect();
+        $assets = $db->query("
+            SELECT
+                a.asset_id,
+                a.category_id,
+                a.hardware_id,
+                a.property_number,
+                a.serial_number,
+                a.status,
+                c.category_name,
+                ht.hardware_type
+            FROM tblict_assets a
+            LEFT JOIN tblcategory c ON c.cat_id = a.category_id
+            LEFT JOIN tblhardware_type ht ON ht.hardware_id = a.hardware_id
+            WHERE a.end_user = ?
+            ORDER BY a.asset_id DESC
+        ", [$userId])->getResultArray();
 
-        return view('EmployeeDashboard', ['employees' => $employees]);
+        // Get ticket statistics for the user
+        $ticketModel = new \App\Models\TicketModel();
+        $openTickets = $ticketModel->where('user_id', $userId)->where('status', 'OPEN')->countAllResults();
+        $ongoingTickets = $ticketModel->where('user_id', $userId)->where('status', 'ON-GOING')->countAllResults();
+        $closedTickets = $ticketModel->where('user_id', $userId)->where('status', 'CLOSED')->countAllResults();
+
+        return view('EmployeeDashboard', [
+            'assets' => $assets,
+            'totalAssets' => count($assets),
+            'openTickets' => $openTickets,
+            'ongoingTickets' => $ongoingTickets,
+            'closedTickets' => $closedTickets
+        ]);
     }
     public function knowledgeBasedDashboard()
     {
@@ -361,16 +392,18 @@ class EmployeeController extends BaseController
         $ticketModel = new \App\Models\TicketModel();
         $ticketSupportModel = new \App\Models\TicketSupportModel();
         $userId = session()->get('user_id');
-
+        
         $ticket = $ticketModel->select('tbl_ticket.*, tblcategory.category_name,
-                                        acceptedBy.firstName as accepted_firstName,
-                                        acceptedBy.lastName as accepted_lastName,
-                                        acceptedBy.role as accepted_role')
-                              ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
-                              ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
-                              ->where('tbl_ticket.ticket_id', $ticketId)
-                              ->where('tbl_ticket.user_id', $userId) // Ensure employee can only view their own tickets
-                              ->first();
+                                acceptedBy.firstName as accepted_firstName,
+                                acceptedBy.lastName as accepted_lastName,
+                                acceptedBy.role as accepted_role,
+                                CONCAT(resolvedBy.lastName, ", ", resolvedBy.firstName) as resolved_by_name')
+                      ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                      ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                      ->join('tbluser as resolvedBy', 'resolvedBy.user_id = tbl_ticket.resolved_by', 'left')
+                      ->where('tbl_ticket.ticket_id', $ticketId)
+                      ->where('tbl_ticket.user_id', $userId)
+                      ->first();
 
         if (!$ticket) {
             return $this->response->setJSON([
@@ -711,6 +744,309 @@ class EmployeeController extends BaseController
                 'success' => false,
                 'message' => 'No feedback found for this ticket'
             ]);
+        }
+    }
+
+    public function printFeedback($ticketId)
+    {
+        $feedbackModel = new \App\Models\ClientFeedbackModel();
+        $ticketModel = new \App\Models\TicketModel();
+        $userId = session()->get('user_id');
+
+        // Verify ticket belongs to user
+        $ticket = $ticketModel->where('ticket_id', $ticketId)
+                             ->where('user_id', $userId)
+                             ->first();
+
+        if (!$ticket) {
+            return redirect()->back()->with('error', 'Ticket not found or access denied');
+        }
+
+        // Get feedback
+        $feedback = $feedbackModel->where('ticket_id', $ticketId)->first();
+
+        if (!$feedback) {
+            return redirect()->back()->with('error', 'No feedback found for this ticket');
+        }
+
+        // Load the print view with feedback data
+        $data = [
+            'feedback' => $feedback,
+            'ticket' => $ticket
+        ];
+
+        return view('Employee/CSMFormPrint', $data);
+    }
+
+    public function cpmSubmission()
+    {
+        $userId = session()->get('user_id');
+        $user = $this->userModel->getUserWithDivision($userId);
+
+        if ($user) {
+            $fullName = trim($user['lastName'] . ', ' . $user['firstName'] . ' ' . ($user['middleInitial'] ?? ''));
+            $roleDisplayName = $this->userModel->getRoleDisplayName($user['role']);
+
+            session()->set([
+                'name'              => $fullName,
+                'firstName'         => $user['firstName'],
+                'lastName'          => $user['lastName'],
+                'middleInitial'     => $user['middleInitial'] ?? '',
+                'div_id'            => $user['div_id'] ?? '',
+                'divisionName'      => $user['divisionName'] ?? 'N/A',
+                'roleDisplayName'   => $roleDisplayName,
+            ]);
+        }
+
+        return view('Employee/CPMChecklistSubmission');
+    }
+    public function downloadCpmChecklist($checklistId)
+{
+    try {
+        $cpmModel = new \App\Models\CpmModel();
+        $userId = session()->get('user_id');
+
+        $checklist = $cpmModel->getChecklistWithAsset($checklistId);
+
+        if (!$checklist || $checklist['end_user_id'] != $userId) {
+            return redirect()->back()->with('error', 'Access denied');
+        }
+
+        // Reuse the view but trigger browser print dialog via JS
+        $inspector = $this->userModel->find($checklist['inspected_by']);
+        $endUser = $this->userModel->find($checklist['end_user_id']);
+
+        return view('Employee/CPMChecklist', [
+            'checklist'      => $checklist,
+            'inspectorName'  => $inspector ? trim($inspector['firstName'] . ' ' . $inspector['lastName']) : 'N/A',
+            'endUserName'    => $endUser ? trim($endUser['firstName'] . ' ' . $endUser['lastName']) : 'N/A',
+            'isPrintMode'    => true,
+            'autoprint'      => true,   // flag to trigger window.print() on load
+        ]);
+    } catch (\Exception $e) {
+        log_message('error', 'Error in downloadCpmChecklist: ' . $e->getMessage());
+        return redirect()->back()->with('error', 'Failed to download checklist');
+    }
+}
+
+    public function getPendingCpmChecklists()
+    {
+        try {
+            $userId = session()->get('user_id');
+            $db = \Config\Database::connect();
+
+            // Get all CPM checklists for this user's assets
+            $checklists = $db->query("
+                SELECT
+                    c.checklist_id,
+                    c.asset_id,
+                    c.control_number,
+                    c.inspection_date,
+                    c.computer_property_number,
+                    a.property_number,
+                    a.serial_number,
+                    cat.category_name,
+                    ht.hardware_type,
+                    s.submitted_file,
+                    s.submitted_date,
+                    CASE
+                        WHEN s.submission_id IS NOT NULL THEN 1
+                        ELSE 0
+                    END as is_submitted
+                FROM tblcpm_checklist c
+                LEFT JOIN tblict_assets a ON a.asset_id = c.asset_id
+                LEFT JOIN tblcategory cat ON cat.cat_id = a.category_id
+                LEFT JOIN tblhardware_type ht ON ht.hardware_id = a.hardware_id
+                LEFT JOIN tblcpm_submissions s ON s.checklist_id = c.checklist_id
+                WHERE c.end_user_id = ?
+                ORDER BY c.inspection_date DESC, c.checklist_id DESC
+            ", [$userId])->getResultArray();
+
+            return $this->response->setJSON([
+                'success' => true,
+                'checklists' => $checklists
+            ]);
+        } catch (\Exception $e) {
+            log_message('error', 'Error in getPendingCpmChecklists: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to load checklists: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    public function submitCpmChecklist()
+    {
+        try {
+            $submissionModel = new \App\Models\CpmSubmissionModel();
+            $cpmModel = new \App\Models\CpmModel();
+
+            $checklistId = $this->request->getPost('checklist_id');
+            $userId = session()->get('user_id');
+
+            if (empty($checklistId)) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Checklist ID is required'
+                ]);
+            }
+
+            // Verify the checklist belongs to this user
+            $checklist = $cpmModel->where('checklist_id', $checklistId)
+                                  ->where('end_user_id', $userId)
+                                  ->first();
+
+            if (!$checklist) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Checklist not found or access denied'
+                ]);
+            }
+
+            // Check if already submitted
+            if ($submissionModel->isChecklistSubmitted($checklistId)) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'This checklist has already been submitted'
+                ]);
+            }
+
+            // Handle file upload
+            $file = $this->request->getFile('checklist_file');
+            $fileName = null;
+
+            if ($file && $file->isValid() && !$file->hasMoved()) {
+                $fileName = $file->getRandomName();
+                $file->move(WRITEPATH . 'uploads/cpm_submissions', $fileName);
+            } else {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Valid PDF file is required'
+                ]);
+            }
+
+            // Handle signature upload
+            $signatureFileName = null;
+            $signatureData = $this->request->getPost('signature');
+
+            if (!empty($signatureData)) {
+                // Extract base64 image data
+                if (preg_match('/^data:image\/(\w+);base64,/', $signatureData, $type)) {
+                    $signatureData = substr($signatureData, strpos($signatureData, ',') + 1);
+                    $type = strtolower($type[1]); // jpg, png, gif
+
+                    $signatureData = base64_decode($signatureData);
+
+                    if ($signatureData !== false) {
+                        $signatureFileName = 'signature_' . $checklistId . '_' . time() . '.' . $type;
+                        file_put_contents(WRITEPATH . 'uploads/cpm_submissions/' . $signatureFileName, $signatureData);
+                    }
+                }
+            }
+
+            // Create submission record
+            $submissionData = [
+                'checklist_id' => $checklistId,
+                'end_user_id' => $userId,
+                'asset_id' => $checklist['asset_id'],
+                'submitted_file' => $fileName,
+                'signature_file' => $signatureFileName,
+                'submitted_date' => date('Y-m-d H:i:s'),
+                'remarks' => $this->request->getPost('remarks') ?: null
+            ];
+
+            if ($submissionModel->insert($submissionData)) {
+                return $this->response->setJSON([
+                    'success' => true,
+                    'message' => 'Checklist submitted successfully'
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to submit checklist'
+            ]);
+
+        } catch (\Exception $e) {
+            log_message('error', 'Error in submitCpmChecklist: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to submit checklist: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    public function viewCpmChecklist($checklistId)
+    {
+        try {
+            $cpmModel = new \App\Models\CpmModel();
+            $userId = session()->get('user_id');
+
+            // Get checklist with asset data
+            $checklist = $cpmModel->getChecklistWithAsset($checklistId);
+
+            if (!$checklist) {
+                return redirect()->back()->with('error', 'Checklist not found');
+            }
+
+            // Verify the checklist belongs to this user
+            if ($checklist['end_user_id'] != $userId) {
+                return redirect()->back()->with('error', 'Access denied');
+            }
+
+            // Get inspector name
+            $inspector = $this->userModel->find($checklist['inspected_by']);
+            $inspectorName = $inspector ? trim($inspector['firstName'] . ' ' . $inspector['lastName']) : 'N/A';
+
+            // Get end user name
+            $endUser = $this->userModel->find($checklist['end_user_id']);
+            $endUserName = $endUser ? trim($endUser['firstName'] . ' ' . $endUser['lastName']) : 'N/A';
+
+            // Prepare data for view
+            $data = [
+                'checklist' => $checklist,
+                'inspectorName' => $inspectorName,
+                'endUserName' => $endUserName,
+                'isPrintMode' => true
+            ];
+
+            return view('Employee/CPMChecklist', $data);
+        } catch (\Exception $e) {
+            log_message('error', 'Error in viewCpmChecklist: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to load checklist');
+        }
+    }
+
+    public function viewSubmittedPdf($checklistId)
+    {
+        try {
+            $submissionModel = new \App\Models\CpmSubmissionModel();
+            $userId = session()->get('user_id');
+
+            // Get submission
+            $submission = $submissionModel->where('checklist_id', $checklistId)
+                                         ->where('end_user_id', $userId)
+                                         ->first();
+
+            if (!$submission) {
+                return redirect()->back()->with('error', 'Submission not found or access denied');
+            }
+
+            $filePath = WRITEPATH . 'uploads/cpm_submissions/' . $submission['submitted_file'];
+
+            if (!file_exists($filePath)) {
+                return redirect()->back()->with('error', 'File not found');
+            }
+
+            // Set headers to display PDF in browser
+            return $this->response
+                        ->setHeader('Content-Type', 'application/pdf')
+                        ->setHeader('Content-Disposition', 'inline; filename="' . $submission['submitted_file'] . '"')
+                        ->setBody(file_get_contents($filePath));
+
+        } catch (\Exception $e) {
+            log_message('error', 'Error in viewSubmittedPdf: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to view PDF');
         }
     }
 }

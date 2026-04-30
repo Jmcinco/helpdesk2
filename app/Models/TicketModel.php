@@ -21,8 +21,8 @@ class TicketModel extends Model
         'problem_description',
         'status',
         'accepted_by',
-        'date_accepted'
-        // Note: date_reported is auto-set by database on INSERT and should not be manually updated
+        'date_accepted',
+        'resolved_by'
     ];
 
     protected $returnType = 'array';
@@ -36,18 +36,21 @@ class TicketModel extends Model
                     ->findAll();
     }
 
-    public function getTicketWithDetails(int $ticketId): ?array
-    {
-        return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.firstName, tbluser.lastName,
-                              acceptedBy.firstName as accepted_firstName, acceptedBy.lastName as accepted_lastName,
-                              tblict_assets.serial_number as asset_serial_number')
-                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
-                    ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
-                    ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
-                    ->join('tblict_assets', 'tblict_assets.asset_id = tbl_ticket.asset_id', 'left')
-                    ->where('tbl_ticket.ticket_id', $ticketId)
-                    ->first();
-    }
+public function getTicketWithDetails(int $ticketId): ?array
+{
+    return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.firstName, tbluser.lastName,
+                          acceptedBy.firstName as accepted_firstName, acceptedBy.lastName as accepted_lastName,
+                          CONCAT(acceptedBy.lastName, ", ", acceptedBy.firstName) as accepted_by_name,
+                          tblict_assets.serial_number as asset_serial_number,
+                          CONCAT(resolvedBy.lastName, ", ", resolvedBy.firstName) as resolved_by_name')
+                ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                ->join('tbluser as resolvedBy', 'resolvedBy.user_id = tbl_ticket.resolved_by', 'left')
+                ->join('tblict_assets', 'tblict_assets.asset_id = tbl_ticket.asset_id', 'left')
+                ->where('tbl_ticket.ticket_id', $ticketId)
+                ->first();
+}
 
     public function getTicketsByAcceptedBy(int $acceptedBy): array
     {
@@ -60,18 +63,55 @@ class TicketModel extends Model
                     ->findAll();
     }
 
-    public function getEscalatedTickets(): array
-    {
-        return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.div_id, tbldivision.div_code, tbldivision.division as division_name,
-                              acceptedBy.firstName as accepted_firstName, acceptedBy.lastName as accepted_lastName')
-                    ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
-                    ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
-                    ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
-                    ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
-                    ->where('tbl_ticket.status', 'ESCALATED')
-                    ->orderBy('tbl_ticket.date_accepted', 'DESC')
-                    ->findAll();
-    }
+public function getEscalatedTickets(): array
+{
+    // Generic - returns ALL escalated tickets (kept for backward compatibility)
+    return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.div_id, tbldivision.div_code,
+                          tbldivision.division as division_name,
+                          acceptedBy.firstName as accepted_firstName,
+                          acceptedBy.lastName as accepted_lastName,
+                          acceptedBy.role as accepted_role')
+                ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+                ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                ->where('tbl_ticket.status', 'ESCALATED')
+                ->orderBy('tbl_ticket.date_accepted', 'DESC')
+                ->findAll();
+}
+
+public function getEscalatedTicketsForCMT2(): array
+{
+    return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.div_id, tbldivision.div_code,
+                          tbldivision.division as division_name,
+                          acceptedBy.firstName as accepted_firstName,
+                          acceptedBy.lastName as accepted_lastName,
+                          acceptedBy.role as accepted_role')
+                ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+                ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                ->where('tbl_ticket.status', 'ESCALATED')
+                ->whereIn('acceptedBy.role', ['SDT', 'DMT', 'NMT'])
+                ->orderBy('tbl_ticket.date_accepted', 'DESC')
+                ->findAll();
+}
+public function getEscalatedTicketsForHead(): array
+{
+    return $this->select('tbl_ticket.*, tblcategory.category_name, tbluser.div_id, tbldivision.div_code,
+                          tbldivision.division as division_name,
+                          acceptedBy.firstName as accepted_firstName,
+                          acceptedBy.lastName as accepted_lastName,
+                          acceptedBy.role as accepted_role')
+                ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                ->join('tbluser', 'tbluser.user_id = tbl_ticket.user_id', 'left')
+                ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+                ->join('tbluser as acceptedBy', 'acceptedBy.user_id = tbl_ticket.accepted_by', 'left')
+                ->where('tbl_ticket.status', 'ESCALATED')
+                ->where('acceptedBy.role', 'CMT2')
+                ->orderBy('tbl_ticket.date_accepted', 'DESC')
+                ->findAll();
+}
 
     public function getAllTicketsWithAcceptor(): array
     {

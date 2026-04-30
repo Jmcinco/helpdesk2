@@ -77,10 +77,10 @@
         <div class="col-md-6">
             <div class="card management-card">
                 <div class="card-body">
-                    <h5><i class="bx bx-list-plus"></i> Asset Custom Fields</h5>
-                    <p>Manage dynamic custom fields including lookup fields and hardware-based field visibility.</p>
+                    <h5><i class="bx bx-list-plus"></i> Asset Custom Fields & Default Fields</h5>
+                    <p>Manage custom fields and configure default field visibility per category/hardware type.</p>
                     <button type="button" class="btn btn-dark" onclick="openCustomFieldsModal()">
-                        Manage Custom Fields
+                        Manage Fields Configuration
                     </button>
                 </div>
             </div>
@@ -163,30 +163,127 @@
                     </div>
                 </div>
 
+                <!-- Default Fields Configuration -->
+                <div class="card section-card mb-3" id="defaultFieldsCard" style="display:none;">
+                    <div class="card-header">Default ICT Asset Fields Configuration</div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3">Configure visibility and editability of default asset fields for the selected category and hardware type.</p>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Field Label</th>
+                                        <th style="width: 100px;" class="text-center">Enabled</th>
+                                        <th style="width: 100px;" class="text-center">Immutable</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="defaultFieldsTableBody">
+                                    <tr>
+                                        <td>Property Number</td>
+                                        <td class="text-center">
+                                            <div class="form-check form-switch d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_property_number_enabled" checked>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="form-check d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_property_number_immutable">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Serial Number</td>
+                                        <td class="text-center">
+                                            <div class="form-check form-switch d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_serial_number_enabled" checked>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="form-check d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_serial_number_immutable">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>Status</td>
+                                        <td class="text-center">
+                                            <div class="form-check form-switch d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_status_enabled" checked>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="form-check d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_status_immutable">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>End User</td>
+                                        <td class="text-center">
+                                            <div class="form-check form-switch d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_end_user_enabled" checked>
+                                            </div>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="form-check d-flex justify-content-center">
+                                                <input class="form-check-input" type="checkbox" id="default_end_user_immutable">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3">
+                            <button type="button" class="btn btn-primary" onclick="saveDefaultFieldsConfig()">
+                                <i class="bx bx-save"></i> Save Default Fields Configuration
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="card section-card" id="customFieldFormCard" style="display:none;">
-                    <div class="card-header">
-                        <span id="customFieldFormTitle">Add Custom Field</span>
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span id="customFieldFormTitle">Add Custom Fields</span>
+                        <button type="button" class="btn btn-sm btn-success" onclick="addMoreCustomFieldForm()">
+                            <i class="bx bx-plus"></i> Add More
+                        </button>
                     </div>
                     <div class="card-body">
-                        <form id="customFieldForm">
-                            <input type="hidden" id="fieldId" name="field_id">
-                            <input type="hidden" id="selectedCategoryIdForField" name="category_id">
+                        <div id="customFieldFormsContainer"></div>
 
+                        <div class="mt-3 d-flex gap-2">
+                            <button type="button" class="btn btn-primary" onclick="saveAllCustomFields()">
+                                <i class="bx bx-save"></i> Save All
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="closeFieldForm()">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hidden Template for Custom Field Form -->
+                <template id="customFieldFormTemplate">
+                    <div class="custom-field-form-item border rounded p-3 mb-3 position-relative" style="background-color: #f8f9fa;">
+                        <button type="button" class="btn btn-sm btn-danger position-absolute" style="top: 10px; right: 10px; z-index: 10;" onclick="removeCustomFieldForm(this)" title="Remove this field">
+                            <i class="bx bx-trash"></i> Remove
+                        </button>
+                        <form class="custom-field-form">
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label for="fieldName" class="form-label">Field Name</label>
-                                    <input type="text" class="form-control" id="fieldName" name="field_name" placeholder="e.g. ip_address" required>
+                                    <label class="form-label">Field Name</label>
+                                    <input type="text" class="form-control field-name" name="field_name" placeholder="e.g. ip_address" required>
                                     <small class="text-muted">Use lowercase letters, numbers, and underscores only.</small>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="fieldLabel" class="form-label">Field Label</label>
-                                    <input type="text" class="form-control" id="fieldLabel" name="field_label" placeholder="e.g. IP Address" required>
+                                    <label class="form-label">Field Label</label>
+                                    <input type="text" class="form-control field-label" name="field_label" placeholder="e.g. IP Address" required>
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label for="fieldType" class="form-label">Field Type</label>
-                                    <select class="form-select" id="fieldType" name="field_type" required onchange="toggleFieldOptions()">
+                                    <label class="form-label">Field Type</label>
+                                    <select class="form-select field-type" name="field_type" required onchange="toggleFieldOptionsForForm(this)">
                                         <option value="">Select Type</option>
                                         <option value="text">Text</option>
                                         <option value="number">Number</option>
@@ -199,34 +296,42 @@
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label for="sortOrder" class="form-label">Sort Order</label>
-                                    <input type="number" class="form-control" id="sortOrder" name="sort_order" value="0">
+                                    <label class="form-label">Sort Order</label>
+                                    <input type="number" class="form-control field-sort-order" name="sort_order" value="0">
+                                </div>
+
+ <div class="col-md-2">
+                                    <label class="form-label d-block">Required</label>
+                                    <div class="form-check mt-2">
+                                        <input class="form-check-input field-required" type="checkbox" name="is_required" value="1">
+                                        <label class="form-check-label">Yes</label>
+                                    </div>
                                 </div>
 
                                 <div class="col-md-2">
-                                    <label class="form-label d-block">Required</label>
+                                    <label class="form-label d-block">Immutable</label>
                                     <div class="form-check mt-2">
-                                        <input class="form-check-input" type="checkbox" id="isRequired" name="is_required" value="1">
-                                        <label class="form-check-label" for="isRequired">Yes</label>
+                                        <input class="form-check-input field-immutable" type="checkbox" name="is_immutable" value="1">
+                                        <label class="form-check-label">Yes</label>
                                     </div>
                                 </div>
 
                                 <div class="col-md-2">
                                     <label class="form-label d-block">Active</label>
                                     <div class="form-check mt-2">
-                                        <input class="form-check-input" type="checkbox" id="isActive" name="is_active" value="1" checked>
-                                        <label class="form-check-label" for="isActive">Yes</label>
+                                        <input class="form-check-input field-active" type="checkbox" name="is_active" value="1" checked>
+                                        <label class="form-check-label">Yes</label>
                                     </div>
                                 </div>
 
-                                <div class="col-12" id="fieldOptionsGroup" style="display:none;">
-                                    <label for="fieldOptions" class="form-label">Field Options</label>
-                                    <textarea class="form-control" id="fieldOptions" name="field_options" rows="3" placeholder="Comma separated values, e.g. Good,Needs Repair,Unserviceable"></textarea>
+                                <div class="col-12 field-options-group" style="display:none;">
+                                    <label class="form-label">Field Options</label>
+                                    <textarea class="form-control field-options" name="field_options" rows="3" placeholder="Comma separated values, e.g. Good,Needs Repair,Unserviceable"></textarea>
                                 </div>
 
-                                <div class="col-12" id="lookupOptionsGroup" style="display:none;">
-                                    <label for="lookupTable" class="form-label">Lookup Table</label>
-                                    <select class="form-select mb-3" id="lookupTable" name="lookup_table" onchange="handleLookupTableChange()">
+                                <div class="col-12 lookup-options-group" style="display:none;">
+                                    <label class="form-label">Lookup Table</label>
+                                    <select class="form-select field-lookup-table mb-3" name="lookup_table" onchange="handleLookupTableChangeForForm(this)">
                                         <option value="">Select Lookup Table</option>
                                         <option value="tblhardware_type">Hardware Types</option>
                                         <option value="tbloperating_system">Operating Systems</option>
@@ -235,18 +340,18 @@
 
                                     <div class="row g-3">
                                         <div class="col-md-3">
-                                            <label for="lookupValueColumn" class="form-label">Value Column</label>
-                                            <input type="text" class="form-control" id="lookupValueColumn" name="lookup_value_column" readonly>
+                                            <label class="form-label">Value Column</label>
+                                            <input type="text" class="form-control field-lookup-value" name="lookup_value_column" readonly>
                                         </div>
 
                                         <div class="col-md-3">
-                                            <label for="lookupLabelColumn" class="form-label">Label Column</label>
-                                            <input type="text" class="form-control" id="lookupLabelColumn" name="lookup_label_column" readonly>
+                                            <label class="form-label">Label Column</label>
+                                            <input type="text" class="form-control field-lookup-label" name="lookup_label_column" readonly>
                                         </div>
 
                                         <div class="col-md-3">
-                                            <label for="lookupUiType" class="form-label">Lookup Type</label>
-                                            <select class="form-select" id="lookupUiType" name="lookup_ui_type">
+                                            <label class="form-label">Lookup Type</label>
+                                            <select class="form-select field-lookup-ui" name="lookup_ui_type">
                                                 <option value="">Select Lookup Type</option>
                                                 <option value="dropdown">Dropdown</option>
                                                 <option value="select">Select</option>
@@ -260,23 +365,11 @@
                                     </small>
                                 </div>
                             </div>
-
-                            <div class="mt-3 d-flex gap-2">
-                                <button type="button" class="btn btn-primary" onclick="saveCustomField()">
-                                    <i class="bx bx-save"></i> Save
-                                </button>
-                                <button type="button" class="btn btn-secondary" onclick="closeFieldForm()">
-                                    Cancel
-                                </button>
-                            </div>
                         </form>
                     </div>
-                </div>
+                </template>
             </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
+        </div>
         </div>
     </div>
 </div>
@@ -294,7 +387,7 @@
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h6 class="mb-0">Hardware Types List</h6>
                     <button type="button" class="btn btn-primary btn-sm" onclick="openHardwareTypeForm()">
-                        <i class="bx bx-plus"></i> Add Hardware Type
+                        <i class="bx bx-plus"></i> Add Equipment Type
                     </button>
                 </div>
 

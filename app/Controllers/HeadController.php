@@ -118,17 +118,22 @@ class HeadController extends BaseController
         return view('Head/EscalatedTicketDashboard');
     }
 
-    public function getEscalatedTickets()
-    {
+public function getEscalatedTickets()
+{
+    try {
         $ticketModel = new \App\Models\TicketModel();
-
-        $tickets = $ticketModel->getEscalatedTickets();
-
         return $this->response->setJSON([
             'success' => true,
-            'tickets' => $tickets
+            'tickets' => $ticketModel->getEscalatedTicketsForHead(),
+        ]);
+    } catch (\Exception $e) {
+        log_message('error', 'HeadController::getEscalatedTickets error: ' . $e->getMessage());
+        return $this->response->setJSON([
+            'success' => false,
+            'message' => 'Failed to load escalated tickets',
         ]);
     }
+}
 
 
     public function getTicketStatistics()
@@ -171,6 +176,12 @@ class HeadController extends BaseController
         }
 
         $resolution = $ticketSupportModel->getResolutionByTicketId($ticketId);
+
+        if ($resolution) {
+            $ticket['datetime_resolved'] = $resolution['datetime_resolved'];
+            $ticket['action_taken'] = $resolution['action_taken'];
+            $ticket['response_time'] = $resolution['response_time'];
+        }
 
         return $this->response->setJSON([
             'success' => true,
@@ -238,14 +249,22 @@ class HeadController extends BaseController
             $status
         );
 
-        if ($result['success']) {
-            $ticketModel->update($ticketId, ['status' => $result['new_status']]);
+if ($result['success']) {
+    $updateData = ['status' => $result['new_status']];
 
-            // Send email notification if ticket is closed
-            if ($result['new_status'] === 'CLOSED') {
-                $this->sendClosedTicketEmail($ticketId, $ticket);
-            }
-        }
+    if (
+        in_array($result['new_status'], ['RESOLVED', 'CLOSED']) ||
+        $ticket['status'] === 'ESCALATED'   // ← ADD THIS CONDITION
+    ) {
+        $updateData['resolved_by'] = $userId;
+    }
+
+    $ticketModel->update($ticketId, $updateData);
+
+    if ($result['new_status'] === 'CLOSED') {
+        $this->sendClosedTicketEmail($ticketId, $ticket);
+    }
+}
 
         return $this->response->setJSON($result);
     }

@@ -2,57 +2,46 @@
 document.addEventListener('DOMContentLoaded', function() {
     loadClosedTickets();
 
-    // Submit feedback button
     document.getElementById('submitFeedbackBtn').addEventListener('click', submitFeedback);
 
-    // Add event listeners for CC1 radio buttons
     const cc1Radios = document.querySelectorAll('input[name="cc1"]');
     cc1Radios.forEach(radio => {
         radio.addEventListener('change', handleCC1Change);
     });
 });
 
-/**
- * Handle CC1 radio button changes
- * If option 4 is selected, disable CC2 and CC3 and select N/A
- */
+
 function handleCC1Change(event) {
     const selectedValue = event.target.value;
     const cc2Radios = document.querySelectorAll('input[name="cc2"]');
     const cc3Radios = document.querySelectorAll('input[name="cc3"]');
 
     if (selectedValue === '4') {
-        // Option 4: "I do not know what a CC is, and I did not see one in this office"
-        // Disable CC2 and CC3, and select N/A (value 5 for CC2, value 4 for CC3)
 
-        // Disable and select N/A for CC2
         cc2Radios.forEach(radio => {
             radio.disabled = true;
-            if (radio.value === '5') { // N/A option
+            if (radio.value === '5') { 
                 radio.checked = true;
             } else {
                 radio.checked = false;
             }
         });
-
-        // Disable and select N/A for CC3
         cc3Radios.forEach(radio => {
             radio.disabled = true;
-            if (radio.value === '4') { // N/A option
+            if (radio.value === '4') { 
                 radio.checked = true;
             } else {
                 radio.checked = false;
             }
         });
 
-        // Add visual indication that these sections are disabled
         const cc2Parent = document.querySelector('input[name="cc2"]')?.closest('.mb-3');
         const cc3Parent = document.querySelector('input[name="cc3"]')?.closest('.mb-3');
         if (cc2Parent) cc2Parent.style.opacity = '0.6';
         if (cc3Parent) cc3Parent.style.opacity = '0.6';
 
     } else {
-        // Options 1-3: Enable CC2 and CC3
+
         cc2Radios.forEach(radio => {
             radio.disabled = false;
         });
@@ -61,7 +50,6 @@ function handleCC1Change(event) {
             radio.disabled = false;
         });
 
-        // Remove visual indication
         const cc2Parent = document.querySelector('input[name="cc2"]')?.closest('.mb-3');
         const cc3Parent = document.querySelector('input[name="cc3"]')?.closest('.mb-3');
         if (cc2Parent) cc2Parent.style.opacity = '1';
@@ -69,7 +57,6 @@ function handleCC1Change(event) {
     }
 }
 
-// Store tickets data globally to access ticket information when opening feedback form
 let ticketsData = [];
 
 function loadClosedTickets() {
@@ -102,11 +89,16 @@ function loadClosedTickets() {
                         <td>
                             ${!ticket.has_feedback ?
                                 `<button class="btn btn-sm btn-primary" onclick="openFeedbackForm(${ticket.ticket_id})">
-                                    <i class="bx bx-comment-add"></i> Give Feedback
+                                    <i class="bx bx-comment-add"></i>
                                 </button>` :
-                                `<button class="btn btn-sm btn-success" onclick="viewFeedback(${ticket.ticket_id})">
-                                    <i class="bx bx-show"></i> View Feedback
-                                </button>`}
+                                `<div class="btn-group" role="group">
+                                    <button class="btn btn-sm btn-success" onclick="viewFeedback(${ticket.ticket_id})" title="View Feedback">
+                                        <i class="bx bx-show"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-primary" onclick="printFeedbackForm(${ticket.ticket_id})" title="Print Feedback">
+                                        <i class="bx bx-printer"></i>
+                                    </button>
+                                </div>`}
                         </td>
                     `;
                     tbody.appendChild(row);
@@ -238,9 +230,13 @@ function submitFeedback() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            alert('Thank you for your feedback!');
-            bootstrap.Modal.getInstance(document.getElementById('feedbackModal')).hide();
-            loadClosedTickets(); // Reload the table
+            const ticketId = feedbackData.ticket_id;
+
+            // Show success message with print button
+            showSuccessWithPrint(ticketId);
+
+            // Reload the table
+            loadClosedTickets();
         } else {
             alert('Error submitting feedback: ' + (data.message || 'Unknown error'));
         }
@@ -256,9 +252,78 @@ function getCheckedValue(name) {
     return checked ? checked.value : null;
 }
 
+function showSuccessWithPrint(ticketId) {
+    // Close the feedback modal
+    const feedbackModal = bootstrap.Modal.getInstance(document.getElementById('feedbackModal'));
+    if (feedbackModal) {
+        feedbackModal.hide();
+    }
+
+    // Create and show success modal with print button
+    const successHtml = `
+        <div class="modal fade" id="feedbackSuccessModal" tabindex="-1" aria-labelledby="feedbackSuccessModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title" id="feedbackSuccessModalLabel">
+                            <i class="bx bx-check-circle"></i> Feedback Submitted Successfully
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body text-center py-4">
+                        <i class="bx bx-check-circle text-success" style="font-size: 64px;"></i>
+                        <h4 class="mt-3">Thank you for your feedback!</h4>
+                        <p class="text-muted">Your feedback has been recorded and will help us improve our services.</p>
+                        <p class="mt-4">Would you like to print a copy of your submitted feedback form?</p>
+                    </div>
+                    <div class="modal-footer justify-content-center">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <i class="bx bx-x"></i> Close
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="printFeedbackForm(${ticketId})">
+                            <i class="bx bx-printer"></i> Print Form
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Remove existing success modal if any
+    const existingModal = document.getElementById('feedbackSuccessModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+
+    // Add the success modal to the page
+    document.body.insertAdjacentHTML('beforeend', successHtml);
+
+    // Show the success modal
+    const successModal = new bootstrap.Modal(document.getElementById('feedbackSuccessModal'));
+    successModal.show();
+
+    // Clean up when modal is hidden
+    document.getElementById('feedbackSuccessModal').addEventListener('hidden.bs.modal', function() {
+        this.remove();
+    });
+}
+
+function printFeedbackForm(ticketId) {
+    // Open the print view in a new window
+    const printUrl = `<?= base_url('employee/printFeedback') ?>/${ticketId}`;
+    window.open(printUrl, '_blank');
+}
+
 function viewFeedback(ticketId) {
     const modal = new bootstrap.Modal(document.getElementById('viewFeedbackModal'));
     modal.show();
+
+    // Show the print button and set up the click handler
+    const printBtn = document.getElementById('printFeedbackBtn');
+    printBtn.style.display = 'inline-block';
+    printBtn.onclick = function() {
+        printFeedbackForm(ticketId);
+    };
 
     // Fetch feedback data
     fetch(`<?= base_url('employee/getFeedback') ?>/${ticketId}`)
@@ -272,6 +337,8 @@ function viewFeedback(ticketId) {
                         <i class="bx bx-error"></i> No feedback found for this ticket.
                     </div>
                 `;
+                // Hide print button if no feedback
+                printBtn.style.display = 'none';
             }
         })
         .catch(error => {
@@ -281,6 +348,8 @@ function viewFeedback(ticketId) {
                     <i class="bx bx-error"></i> Error loading feedback. Please try again.
                 </div>
             `;
+            // Hide print button on error
+            printBtn.style.display = 'none';
         });
 }
 

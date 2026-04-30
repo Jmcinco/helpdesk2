@@ -277,9 +277,7 @@ async function viewTicket(ticketId) {
                         month: 'long',
                         day: 'numeric',
                         hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: true
+                        minute: '2-digit'
                     })
                     : 'Not accepted yet';
 
@@ -289,41 +287,58 @@ async function viewTicket(ticketId) {
                     printBtn.style.display = 'inline-block';
                     printBtn.onclick = () => printTSRForm(ticket, resolution);
 
+                    // Format Initial Response Time with full date/time (matching Date Accepted format)
                     const formattedResponseTime = ticket.date_accepted
-                        ? new Date(ticket.date_accepted).toLocaleTimeString('en-US', {
+                        ? new Date(ticket.date_accepted).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
                             hour: '2-digit',
-                            minute: '2-digit',
-                            second: '2-digit',
-                            hour12: true
+                            minute: '2-digit'
                         })
                         : 'N/A';
 
-                    resolutionHTML = `
-                        <div class="col-12 mt-4">
-                            <h6 class="border-bottom pb-2 mb-3"><i class="bx bx-check-circle text-success"></i> Resolution Details</h6>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label fw-bold">Action Taken</label>
-                            <div class="form-control bg-light" style="min-height: 100px; white-space: pre-wrap;">${resolution.action_taken || 'N/A'}</div>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold">Date and Time Resolved</label>
-                            <p class="form-control-plaintext">${resolution.datetime_resolved ? new Date(resolution.datetime_resolved).toLocaleString() : 'N/A'}</p>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold">Initial Response Time</label>
-                            <p class="form-control-plaintext text-primary"><i class="bx bx-time"></i> ${formattedResponseTime}</p>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold">Source of Request</label>
-                            <p class="form-control-plaintext">${resolution.source_of_request || 'N/A'}</p>
-                        </div>
-                        <div class="col-12">
-                            <div class="alert alert-success">
-                                <i class="bx bx-check-circle"></i> This ticket has been resolved and closed.
-                            </div>
-                        </div>
-                    `;
+                    const formattedDateTimeResolved = resolution.datetime_resolved
+                        ? new Date(resolution.datetime_resolved).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit'
+                        })
+                        : 'N/A';
+
+resolutionHTML = `
+    <div class="col-12 mt-4">
+        <h6 class="border-bottom pb-2 mb-3"><i class="bx bx-check-circle text-success"></i> Resolution Details</h6>
+    </div>
+    <div class="col-12">
+        <label class="form-label fw-bold">Action Taken</label>
+        <div class="form-control bg-light" style="min-height: 100px; white-space: pre-wrap;">${resolution.action_taken || 'N/A'}</div>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label fw-bold">Date and Time Resolved</label>
+        <p class="form-control-plaintext">${formattedDateTimeResolved}</p>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label fw-bold">Initial Response Time</label>
+        <p class="form-control-plaintext text-primary"><i class="bx bx-time"></i> ${formattedResponseTime}</p>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label fw-bold">Source of Request</label>
+        <p class="form-control-plaintext">${resolution.source_of_request || 'N/A'}</p>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label fw-bold">Resolved By</label>
+        <p class="form-control-plaintext">${ticket.resolved_by_name || 'N/A'}</p>
+    </div>
+    <div class="col-12">
+        <div class="alert alert-success">
+            <i class="bx bx-check-circle"></i> This ticket has been resolved and closed.
+        </div>
+    </div>
+`;
                 } else {
                     resolutionHTML = `
                         <div class="col-12 mt-4">

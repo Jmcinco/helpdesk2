@@ -22,6 +22,7 @@ protected $allowedFields = [
     'lookup_label_column',
     'hardware_type_filter',
     'is_required',
+    'is_immutable',
     'is_active',
     'sort_order',
 ];

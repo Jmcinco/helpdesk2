@@ -18,6 +18,15 @@
     let assetCustomFields = [];
     let hardwareTypesList = [];
     let categoriesList = [];
+    let defaultFieldsConfigs = [];
+
+    // ========================
+    // DEFAULT FIELDS (removed old modal - now managed per category/hardware in Custom Fields Modal)
+    // ========================
+
+    // ========================
+    // CUSTOM FIELDS MODAL
+    // ========================
 
     async function openCustomFieldsModal() {
         closeFieldForm();
@@ -124,33 +133,47 @@
         }
     }
 
-    async function loadCategoriesForCustomFields() {
-        try {
-            const response = await fetch('<?= base_url('admin/getAssetCategories') ?>');
-            const data = await response.json();
+async function loadCategoriesForCustomFields() {
+    try {
+        const response = await fetch('<?= base_url('admin/getAssetCategories') ?>');
+        const data = await response.json();
 
-            const select = document.getElementById('customFieldCategory');
-            if (!select) return;
+        const select = document.getElementById('customFieldCategory');
+        if (!select) return;
 
-            if (!data.success) {
-                select.innerHTML = '<option value="">Failed to load categories</option>';
+        if (!data.success) {
+            select.innerHTML = '<option value="">Failed to load categories</option>';
+            return;
+        }
+
+        categoriesList = data.categories || [];
+        select.innerHTML = '<option value="">Select Category</option>';
+
+        const excludedCategories = [
+            'APPLICATION SYSTEM',
+            'SOFTWARE',
+            'NETWORK / CONNECTIVITY',
+            'OTHERS'
+        ];
+
+        categoriesList.forEach(item => {
+            const categoryName = (item.category_name || '').toUpperCase();
+
+            if (excludedCategories.includes(categoryName)) {
                 return;
             }
 
-            categoriesList = data.categories || [];
-            select.innerHTML = '<option value="">Select Category</option>';
+            const option = document.createElement('option');
+            option.value = item.cat_id;
+            option.textContent = item.category_name;
+            option.dataset.categoryName = item.category_name;
 
-            categoriesList.forEach(item => {
-                const option = document.createElement('option');
-                option.value = item.cat_id;
-                option.textContent = item.category_name;
-                option.dataset.categoryName = item.category_name;
-                select.appendChild(option);
-            });
-        } catch (error) {
-            console.error('Error loading categories for custom fields:', error);
-        }
+            select.appendChild(option);
+        });
+    } catch (error) {
+        console.error('Error loading categories for custom fields:', error);
     }
+}
 
     async function loadHardwareTypesForCustomFields() {
         try {
@@ -182,36 +205,78 @@
     function openFieldForm() {
         document.getElementById('fieldScopeCard').style.display = 'block';
         document.getElementById('customFieldFormCard').style.display = 'none';
-        document.getElementById('customFieldFormTitle').textContent = 'Add Custom Field';
-
-        document.getElementById('customFieldForm').reset();
-        document.getElementById('fieldId').value = '';
-        document.getElementById('selectedCategoryIdForField').value = '';
-        document.getElementById('isActive').checked = true;
-        document.getElementById('sortOrder').value = 0;
+        document.getElementById('customFieldFormTitle').textContent = 'Add Custom Fields';
 
         document.getElementById('customFieldCategory').value = '';
         document.getElementById('customFieldHardwareType').value = '';
         document.getElementById('customFieldHardwareTypeWrapper').style.display = 'none';
-        document.getElementById('lookupUiType').value = '';
 
-        toggleFieldOptions();
+        // Clear the forms container
+        document.getElementById('customFieldFormsContainer').innerHTML = '';
+
+        // Show "Add More" button and reset save button text
+        const addMoreButton = document.querySelector('#customFieldFormCard .btn-success');
+        const saveButton = document.querySelector('#customFieldFormCard .btn-primary');
+        if (addMoreButton) addMoreButton.style.display = 'inline-block';
+        if (saveButton) saveButton.innerHTML = '<i class="bx bx-save"></i> Save All';
     }
 
     function closeFieldForm() {
         document.getElementById('fieldScopeCard').style.display = 'none';
         document.getElementById('customFieldFormCard').style.display = 'none';
-        document.getElementById('customFieldForm').reset();
-        document.getElementById('fieldId').value = '';
-        document.getElementById('selectedCategoryIdForField').value = '';
-        document.getElementById('customFieldCategory').value = '';
-        document.getElementById('customFieldHardwareType').value = '';
-        document.getElementById('customFieldHardwareTypeWrapper').style.display = 'none';
-        document.getElementById('lookupValueColumn').value = '';
-        document.getElementById('lookupLabelColumn').value = '';
-        document.getElementById('lookupUiType').value = '';
+        document.getElementById('customFieldFormsContainer').innerHTML = '';
+    }
 
-        toggleFieldOptions();
+    function addMoreCustomFieldForm() {
+        const container = document.getElementById('customFieldFormsContainer');
+        const template = document.getElementById('customFieldFormTemplate');
+        const clone = template.content.cloneNode(true);
+
+        container.appendChild(clone);
+    }
+
+    function removeCustomFieldForm(button) {
+        const formItem = button.closest('.custom-field-form-item');
+        formItem.remove();
+    }
+
+    function toggleFieldOptionsForForm(selectElement) {
+        const formItem = selectElement.closest('.custom-field-form-item');
+        const fieldType = selectElement.value;
+        const optionsGroup = formItem.querySelector('.field-options-group');
+        const lookupGroup = formItem.querySelector('.lookup-options-group');
+
+        if (fieldType === 'select' || fieldType === 'checkbox') {
+            optionsGroup.style.display = 'block';
+            lookupGroup.style.display = 'none';
+        } else if (fieldType === 'lookup') {
+            optionsGroup.style.display = 'none';
+            lookupGroup.style.display = 'block';
+        } else {
+            optionsGroup.style.display = 'none';
+            lookupGroup.style.display = 'none';
+        }
+    }
+
+    function handleLookupTableChangeForForm(selectElement) {
+        const formItem = selectElement.closest('.custom-field-form-item');
+        const lookupTable = selectElement.value;
+        const valueColumn = formItem.querySelector('.field-lookup-value');
+        const labelColumn = formItem.querySelector('.field-lookup-label');
+
+        if (lookupTable === 'tblhardware_type') {
+            valueColumn.value = 'hardware_id';
+            labelColumn.value = 'hardware_type';
+        } else if (lookupTable === 'tbloperating_system') {
+            valueColumn.value = 'os_id';
+            labelColumn.value = 'os_name';
+        } else if (lookupTable === 'tblbrand') {
+            valueColumn.value = 'brand_id';
+            labelColumn.value = 'brand_name';
+        } else {
+            valueColumn.value = '';
+            labelColumn.value = '';
+        }
     }
 
     async function handleCustomFieldCategoryChange() {
@@ -220,8 +285,8 @@
         const selectedOption = categorySelect.options[categorySelect.selectedIndex];
         const categoryName = selectedOption ? (selectedOption.dataset.categoryName || '').toUpperCase() : '';
 
-        document.getElementById('selectedCategoryIdForField').value = selectedCategoryId;
         document.getElementById('customFieldFormCard').style.display = 'none';
+        document.getElementById('defaultFieldsCard').style.display = 'none';
         document.getElementById('customFieldHardwareType').value = '';
 
         if (!selectedCategoryId) {
@@ -250,15 +315,153 @@
 
         if (!categoryId) {
             document.getElementById('customFieldFormCard').style.display = 'none';
+            document.getElementById('defaultFieldsCard').style.display = 'none';
             return;
         }
 
         if (categoryName.includes('HARDWARE') && !hardwareTypeId) {
             document.getElementById('customFieldFormCard').style.display = 'none';
+            document.getElementById('defaultFieldsCard').style.display = 'none';
             return;
         }
 
+        // Show default fields configuration section
+        document.getElementById('defaultFieldsCard').style.display = 'block';
         document.getElementById('customFieldFormCard').style.display = 'block';
+
+        // Load existing default field configuration for this category/hardware type
+        loadDefaultFieldsConfig(categoryId, hardwareTypeId);
+
+        // Add the first custom field form automatically
+        document.getElementById('customFieldFormsContainer').innerHTML = '';
+        addMoreCustomFieldForm();
+    }
+
+    async function saveAllCustomFields() {
+        const categoryId = document.getElementById('customFieldCategory').value;
+        const hardwareTypeId = document.getElementById('customFieldHardwareType').value;
+        const categorySelect = document.getElementById('customFieldCategory');
+        const selectedOption = categorySelect.options[categorySelect.selectedIndex];
+        const categoryName = selectedOption ? (selectedOption.dataset.categoryName || '').toUpperCase() : '';
+
+        if (!categoryId) {
+            alert('Please select a category first.');
+            return;
+        }
+
+        if (categoryName.includes('HARDWARE') && !hardwareTypeId) {
+            alert('Please select a hardware type first.');
+            return;
+        }
+
+        const forms = document.querySelectorAll('.custom-field-form');
+
+        if (forms.length === 0) {
+            alert('Please add at least one custom field.');
+            return;
+        }
+
+        let successCount = 0;
+        let errorCount = 0;
+        const errors = [];
+
+        for (let i = 0; i < forms.length; i++) {
+            const form = forms[i];
+
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                errorCount++;
+                errors.push(`Form ${i + 1}: Please fill in all required fields`);
+                continue;
+            }
+
+            const formData = new FormData(form);
+            formData.set('category_id', categoryId);
+
+            if (categoryName.includes('HARDWARE') && hardwareTypeId) {
+                formData.append('apply_hardware_ids[]', hardwareTypeId);
+            }
+
+            const fieldType = form.querySelector('.field-type').value;
+
+            if (!form.querySelector('.field-required').checked) {
+                formData.delete('is_required');
+            }
+
+            if (!form.querySelector('.field-active').checked) {
+                formData.delete('is_active');
+            }
+            if (!form.querySelector('.field-immutable').checked) {
+                formData.delete('is_immutable');
+            }
+
+            if (fieldType !== 'select' && fieldType !== 'checkbox') {
+                formData.delete('field_options');
+            }
+
+            if (fieldType !== 'lookup') {
+                formData.delete('lookup_table');
+                formData.delete('lookup_value_column');
+                formData.delete('lookup_label_column');
+                formData.delete('lookup_ui_type');
+            }
+
+            if (fieldType === 'lookup') {
+                const lookupTable = form.querySelector('.field-lookup-table').value;
+                const lookupValueColumn = form.querySelector('.field-lookup-value').value;
+                const lookupLabelColumn = form.querySelector('.field-lookup-label').value;
+                const lookupUiType = form.querySelector('.field-lookup-ui').value;
+
+                if (!lookupTable || !lookupValueColumn || !lookupLabelColumn || !lookupUiType) {
+                    errorCount++;
+                    errors.push(`Form ${i + 1}: Please complete all lookup settings`);
+                    continue;
+                }
+            }
+
+            try {
+                // Check if this is an edit (has field_id hidden input)
+                const fieldIdInput = form.querySelector('input[name="field_id"]');
+                const isEdit = fieldIdInput && fieldIdInput.value;
+
+                const url = isEdit
+                    ? '<?= base_url('admin/updateAssetCustomField') ?>'
+                    : '<?= base_url('admin/createAssetCustomField') ?>';
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    successCount++;
+                } else {
+                    errorCount++;
+                    errors.push(`Form ${i + 1}: ${data.message || 'Failed to save'}`);
+                }
+            } catch (error) {
+                console.error('Error saving custom field:', error);
+                errorCount++;
+                errors.push(`Form ${i + 1}: Network error`);
+            }
+        }
+
+        // Show result summary
+        let message = `Saved ${successCount} custom field(s) successfully.`;
+        if (errorCount > 0) {
+            message += `\n${errorCount} field(s) failed:\n${errors.join('\n')}`;
+        }
+
+        alert(message);
+
+        if (successCount > 0) {
+            await loadHardwareTypes();
+            await loadHardwareTypesForCustomFields();
+            await loadAssetCustomFields();
+            closeFieldForm();
+        }
     }
 
     async function editCustomField(fieldId) {
@@ -269,30 +472,18 @@
             return;
         }
 
+        // Show the scope card and form card
         document.getElementById('fieldScopeCard').style.display = 'block';
         document.getElementById('customFieldFormCard').style.display = 'block';
         document.getElementById('customFieldFormTitle').textContent = 'Edit Custom Field';
 
-        document.getElementById('fieldId').value = field.field_id;
-        document.getElementById('fieldName').value = field.field_name || '';
-        document.getElementById('fieldLabel').value = field.field_label || '';
-        document.getElementById('fieldType').value = field.field_type || '';
-        document.getElementById('fieldOptions').value = field.field_options || '';
-        document.getElementById('sortOrder').value = field.sort_order || 0;
-        document.getElementById('isRequired').checked = parseInt(field.is_required) === 1;
-        document.getElementById('isActive').checked = parseInt(field.is_active) === 1;
-
-        document.getElementById('lookupTable').value = field.lookup_table || '';
-        document.getElementById('lookupValueColumn').value = field.lookup_value_column || '';
-        document.getElementById('lookupLabelColumn').value = field.lookup_label_column || '';
-        document.getElementById('lookupUiType').value = field.lookup_ui_type || '';
-
+        // Set category
         document.getElementById('customFieldCategory').value = field.category_id || '';
-        document.getElementById('selectedCategoryIdForField').value = field.category_id || '';
 
         const selectedCategory = categoriesList.find(c => c.cat_id == field.category_id);
         const categoryName = selectedCategory ? String(selectedCategory.category_name).toUpperCase() : '';
 
+        // Handle hardware type if needed
         if (categoryName.includes('HARDWARE')) {
             document.getElementById('customFieldHardwareTypeWrapper').style.display = 'block';
 
@@ -305,16 +496,66 @@
                 .map(v => v.trim())
                 .filter(Boolean);
 
-            setTimeout(() => {
-                const dropdown = document.getElementById('customFieldHardwareType');
-                dropdown.value = hardwareIds.length > 0 ? hardwareIds[0] : '';
-            }, 100);
+            document.getElementById('customFieldHardwareType').value = hardwareIds.length > 0 ? hardwareIds[0] : '';
         } else {
             document.getElementById('customFieldHardwareTypeWrapper').style.display = 'none';
             document.getElementById('customFieldHardwareType').value = '';
         }
 
-        toggleFieldOptions();
+        // Load default fields config
+        await loadDefaultFieldsConfig(field.category_id, document.getElementById('customFieldHardwareType').value);
+        document.getElementById('defaultFieldsCard').style.display = 'block';
+
+        // Clear the container and add one form with the field data
+        const container = document.getElementById('customFieldFormsContainer');
+        container.innerHTML = '';
+
+        // Add a single form for editing
+        const template = document.getElementById('customFieldFormTemplate');
+        const clone = template.content.cloneNode(true);
+
+        const formItem = clone.querySelector('.custom-field-form-item');
+        const form = clone.querySelector('.custom-field-form');
+
+        // Hide the remove button for edit mode
+        const removeButton = clone.querySelector('.btn-danger');
+        removeButton.style.display = 'none';
+
+        // Add hidden field ID
+        const fieldIdInput = document.createElement('input');
+        fieldIdInput.type = 'hidden';
+        fieldIdInput.name = 'field_id';
+        fieldIdInput.value = field.field_id;
+        form.appendChild(fieldIdInput);
+
+        container.appendChild(clone);
+
+        // Now populate the form fields
+        const addedForm = container.querySelector('.custom-field-form');
+        addedForm.querySelector('.field-name').value = field.field_name || '';
+        addedForm.querySelector('.field-label').value = field.field_label || '';
+        addedForm.querySelector('.field-type').value = field.field_type || '';
+        addedForm.querySelector('.field-sort-order').value = field.sort_order || 0;
+        addedForm.querySelector('.field-required').checked = parseInt(field.is_required) === 1;
+        addedForm.querySelector('.field-immutable').checked = parseInt(field.is_immutable) === 1;
+        addedForm.querySelector('.field-active').checked = parseInt(field.is_active) === 1;
+        addedForm.querySelector('.field-options').value = field.field_options || '';
+
+        addedForm.querySelector('.field-lookup-table').value = field.lookup_table || '';
+        addedForm.querySelector('.field-lookup-value').value = field.lookup_value_column || '';
+        addedForm.querySelector('.field-lookup-label').value = field.lookup_label_column || '';
+        addedForm.querySelector('.field-lookup-ui').value = field.lookup_ui_type || '';
+
+        // Trigger field type change to show/hide options
+        const fieldTypeSelect = addedForm.querySelector('.field-type');
+        toggleFieldOptionsForForm(fieldTypeSelect);
+
+        // Update button text
+        const saveButton = document.querySelector('#customFieldFormCard .btn-primary');
+        saveButton.innerHTML = '<i class="bx bx-save"></i> Update Field';
+
+        // Hide "Add More" button in edit mode
+        document.querySelector('#customFieldFormCard .btn-success').style.display = 'none';
 
         // Scroll to the form within the modal
         setTimeout(() => {
@@ -369,7 +610,7 @@
         }
     }
 
-    async function saveCustomField() {
+    async function saveCustomField(addMore = false) {
         const form = document.getElementById('customFieldForm');
 
         if (!form.checkValidity()) {
@@ -459,10 +700,19 @@
 
             if (data.success) {
                 alert(data.message);
-                closeFieldForm();
+
+                // Reload the custom fields list
                 await loadHardwareTypes();
                 await loadHardwareTypesForCustomFields();
                 await loadAssetCustomFields();
+
+                if (addMore) {
+                    // Keep the form open but reset it for adding another field
+                    resetCustomFieldForm();
+                } else {
+                    // Close the form completely
+                    closeFieldForm();
+                }
             } else {
                 alert(data.message || 'Failed to save custom field');
             }
@@ -470,6 +720,35 @@
             console.error('Error saving custom field:', error);
             alert('Failed to save custom field');
         }
+    }
+
+    function resetCustomFieldForm() {
+        // Keep category and hardware type selections
+        const categoryId = document.getElementById('selectedCategoryIdForField').value;
+        const hardwareTypeId = document.getElementById('customFieldHardwareType').value;
+
+        // Reset form fields but keep scope
+        document.getElementById('fieldId').value = '';
+        document.getElementById('fieldName').value = '';
+        document.getElementById('fieldLabel').value = '';
+        document.getElementById('fieldType').value = '';
+        document.getElementById('fieldOptions').value = '';
+        document.getElementById('sortOrder').value = 0;
+        document.getElementById('isRequired').checked = false;
+        document.getElementById('isActive').checked = true;
+        document.getElementById('lookupTable').value = '';
+        document.getElementById('lookupValueColumn').value = '';
+        document.getElementById('lookupLabelColumn').value = '';
+        document.getElementById('lookupUiType').value = '';
+
+        // Update form title
+        document.getElementById('customFieldFormTitle').textContent = 'Add Custom Field';
+
+        // Reset field options visibility
+        toggleFieldOptions();
+
+        // Focus on field name input
+        document.getElementById('fieldName').focus();
     }
 
     async function deleteCustomField(fieldId) {
@@ -525,24 +804,26 @@
                 return;
             }
 
+            const sortedTypes = [...hardwareTypesList].sort((a, b) => parseInt(a.hardware_id) - parseInt(b.hardware_id));
+
             let html = '';
 
-            hardwareTypesList.forEach(item => {
-                html += `
-                    <tr>
-                        <td>${item.hardware_id}</td>
-                        <td>${escapeHtml(item.hardware_type)}</td>
-                        <td>
-                            <button type="button" class="btn btn-sm btn-warning me-1" onclick="editHardwareType(${item.hardware_id})">
-                                <i class="bx bx-edit"></i>
-                            </button>
-                            <button type="button" class="btn btn-sm btn-danger" onclick="deleteHardwareType(${item.hardware_id})">
-                                <i class="bx bx-trash"></i>
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            });
+sortedTypes.forEach(item => {
+    html += `
+        <tr>
+            <td>${item.hardware_id}</td>
+            <td>${escapeHtml(item.hardware_type)}</td>
+            <td>
+                <button type="button" class="btn btn-sm btn-warning me-1" onclick="editHardwareType(${item.hardware_id})">
+                    <i class="bx bx-edit"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-danger" onclick="deleteHardwareType(${item.hardware_id})">
+                    <i class="bx bx-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `;
+});
 
             tbody.innerHTML = html;
         } catch (error) {
@@ -653,5 +934,106 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#039;');
+    }
+
+    // ===========================
+    // DEFAULT FIELDS CONFIGURATION
+    // ===========================
+
+    async function loadDefaultFieldsConfig(categoryId, hardwareTypeId) {
+        try {
+            if (!categoryId) {
+                resetDefaultFieldsConfig();
+                return;
+            }
+
+            let url = '<?= base_url('admin/getDefaultFieldsConfig') ?>?category_id=' + categoryId;
+            if (hardwareTypeId) {
+                url += '&hardware_type_id=' + hardwareTypeId;
+            }
+
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (data.success && data.configs) {
+                // Load configuration for each field
+                const fields = ['property_number', 'serial_number', 'status', 'end_user'];
+                fields.forEach(fieldName => {
+                    const configItem = data.configs.find(c => c.field_name === fieldName);
+                    if (configItem) {
+                        document.getElementById(`default_${fieldName}_enabled`).checked = configItem.is_enabled == 1;
+                        document.getElementById(`default_${fieldName}_immutable`).checked = configItem.is_immutable == 1;
+                    } else {
+                        // Default values
+                        document.getElementById(`default_${fieldName}_enabled`).checked = true;
+                        document.getElementById(`default_${fieldName}_immutable`).checked = false;
+                    }
+                });
+            } else {
+                // Reset to defaults if no configuration found
+                resetDefaultFieldsConfig();
+            }
+        } catch (error) {
+            console.error('Error loading default fields config:', error);
+            resetDefaultFieldsConfig();
+        }
+    }
+
+    function resetDefaultFieldsConfig() {
+        const fields = ['property_number', 'serial_number', 'status', 'end_user'];
+        fields.forEach(fieldName => {
+            document.getElementById(`default_${fieldName}_enabled`).checked = true;
+            document.getElementById(`default_${fieldName}_immutable`).checked = false;
+        });
+    }
+
+    async function saveDefaultFieldsConfig() {
+        const categoryId = document.getElementById('customFieldCategory').value;
+        const hardwareTypeId = document.getElementById('customFieldHardwareType').value;
+
+        if (!categoryId) {
+            alert('Please select a category first');
+            return;
+        }
+
+        const fields = ['property_number', 'serial_number', 'status', 'end_user'];
+        let successCount = 0;
+        let errorCount = 0;
+
+        for (const fieldName of fields) {
+            try {
+                const formData = new FormData();
+                formData.append('category_id', categoryId);
+                if (hardwareTypeId) {
+                    formData.append('hardware_type_id', hardwareTypeId);
+                }
+                formData.append('field_name', fieldName);
+                formData.append('is_enabled', document.getElementById(`default_${fieldName}_enabled`).checked ? '1' : '0');
+                formData.append('is_immutable', document.getElementById(`default_${fieldName}_immutable`).checked ? '1' : '0');
+
+                const response = await fetch('<?= base_url('admin/updateDefaultFieldConfig') ?>', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    successCount++;
+                } else {
+                    errorCount++;
+                    console.error(`Failed to update ${fieldName}:`, data.message);
+                }
+            } catch (error) {
+                errorCount++;
+                console.error(`Error updating ${fieldName}:`, error);
+            }
+        }
+
+        if (errorCount === 0) {
+            alert('Default fields configuration saved successfully!');
+        } else {
+            alert(`Configuration saved with errors. ${successCount} succeeded, ${errorCount} failed.`);
+        }
     }
 </script>

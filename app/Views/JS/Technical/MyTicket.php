@@ -183,13 +183,14 @@
                 let resolutionHTML = '';
 
                 if (resolution) {
-                    // Format only the time from date_accepted
+                    // Format Initial Response Time with full date/time (matching Date Accepted format)
                     const formattedResponseTime = ticket.date_accepted
-                        ? new Date(ticket.date_accepted).toLocaleTimeString('en-US', {
+                        ? new Date(ticket.date_accepted).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
                             hour: '2-digit',
-                            minute: '2-digit',
-                            second: '2-digit',
-                            hour12: true
+                            minute: '2-digit'
                         })
                         : 'N/A';
 
@@ -204,21 +205,38 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold">Date and Time Resolved</label>
-                            <p class="form-control-plaintext">${resolution.datetime_resolved ? formatDateTime(resolution.datetime_resolved) : 'N/A'}</p>
+                            <p class="form-control-plaintext">${resolution.datetime_resolved ? new Date(resolution.datetime_resolved).toLocaleDateString('en-US', {
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit'
+                            }) : 'N/A'}</p>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold">Initial Response Time</label>
-                            <p class="form-control-plaintext text-primary"><i class="bx bx-time"></i> ${formattedResponseTime}</p>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold">Source of Request</label>
-                            <p class="form-control-plaintext">${resolution.source_of_request || 'N/A'}</p>
-                        </div>
-                        <div class="col-12">
-                            <div class="alert alert-success">
-                                <i class="bx bx-check-circle"></i> This ticket has been resolved and the resolution details are saved.
-                            </div>
-                        </div>
+<div class="col-md-4">
+    <label class="form-label fw-bold">Date and Time Resolved</label>
+    <p class="form-control-plaintext">${resolution.datetime_resolved ? new Date(resolution.datetime_resolved).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'long', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }) : 'N/A'}</p>
+</div>
+<div class="col-md-4">
+    <label class="form-label fw-bold">Initial Response Time</label>
+    <p class="form-control-plaintext text-primary"><i class="bx bx-time"></i> ${formattedResponseTime}</p>
+</div>
+<div class="col-md-4">
+    <label class="form-label fw-bold">Source of Request</label>
+    <p class="form-control-plaintext">${resolution.source_of_request || 'N/A'}</p>
+</div>
+<div class="col-md-6">
+    <label class="form-label fw-bold">Accepted By</label>
+    <p class="form-control-plaintext">${ticket.accepted_by_name || 'N/A'}</p>
+</div>
+<div class="col-md-6">
+    <label class="form-label fw-bold">Resolved By</label>
+    <p class="form-control-plaintext">${ticket.resolved_by_name || 'N/A'}</p>
+</div>
                     `;
                 } else {
                     // Display editable form
@@ -314,7 +332,13 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold">Date Accepted</label>
-                            <p class="form-control-plaintext">${ticket.date_accepted ? formatDateTime(ticket.date_accepted) : 'Not accepted yet'}</p>
+                            <p class="form-control-plaintext">${ticket.date_accepted ? new Date(ticket.date_accepted).toLocaleDateString('en-US', {
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            }) : 'Not accepted yet'}</p>
                         </div>
 
                         <!-- Resolution Section (Dynamic) -->

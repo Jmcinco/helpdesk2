@@ -24,6 +24,7 @@ class UserModel extends Model
         'DMT'      => ['DMT', 'DMTH', 'DC'],
         'SDT'      => ['SDT', 'SDTH', 'DC'],
         'NMT'      => ['NMT', 'NMTH', 'DC'],
+        'CMT'      => ['CMT2'],
         'Employee' => ['E'],
         'Admin'    => ['A'],
     ];
@@ -52,6 +53,10 @@ class UserModel extends Model
         // Technical Head
         if (in_array($role, ['SDTH', 'DMTH', 'NMTH'], true)) {
             return '/HeadDashboard';
+        }
+
+        if (in_array($role, ['CMT2'], true)) {
+            return '/CMT2/EscalatedTicketDashboard';
         }
 
         // Employee
@@ -89,6 +94,7 @@ class UserModel extends Model
             'E'    => 'Employee',
             'DC'   => 'Division Chief',
             'NMT'  => 'Network Management Team',
+            'CMT2' => 'Computer Maintenance Technologist II',
             'NMTH' => 'Network Management Team Head',
             'SDT'  => 'Software Development Team',
             'SDTH' => 'Software Development Team Head',
