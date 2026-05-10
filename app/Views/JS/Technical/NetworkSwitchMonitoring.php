@@ -100,7 +100,6 @@ function openMonitoringForm() {
     new bootstrap.Modal(document.getElementById('monitoringModal')).show();
 }
 
-// Single, clean editRecord — no duplicate
 async function editRecord(recordId) {
     try {
         // Use cached monitoringRecords first, fallback to fetch

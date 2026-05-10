@@ -447,6 +447,156 @@ use App\Models\UserModel;
             return view('Technical/MyTicket');
         }
 
+        public function escalatedTickets()
+        {
+            $this->setUserSessionDetails();
+            return view('Technical/EscalatedTicketDashboard');
+        }
+
+        public function getEscalatedTickets()
+        {
+            try {
+                $ticketModel = new \App\Models\TicketModel();
+                return $this->response->setJSON([
+                    'success' => true,
+                    'tickets' => $ticketModel->getEscalatedTicketsForTechnical(),
+                ]);
+            } catch (\Exception $e) {
+                log_message('error', 'TechnicalController::getEscalatedTickets error: ' . $e->getMessage());
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Failed to load escalated tickets',
+                ]);
+            }
+        }
+
+        public function saveEscalatedTicketSupport()
+        {
+            $ticketSupportModel = new \App\Models\TicketSupportModel();
+            $ticketModel = new \App\Models\TicketModel();
+            $notificationModel = new \App\Models\NotificationModel();
+
+            $ticketId = $this->request->getPost('ticket_id');
+            $actionTaken = $this->request->getPost('action_taken');
+            $status = $this->request->getPost('status');
+            $userId = session()->get('user_id');
+            $userName = session()->get('name');
+
+            // Validate status - Technical users can RESOLVE, CLOSE, or keep ESCALATED
+            if (!in_array($status, ['RESOLVED', 'CLOSED', 'ESCALATED'])) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Invalid status.',
+                ]);
+            }
+
+            $ticket = $ticketModel->find($ticketId);
+            if (!$ticket) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Ticket not found',
+                ]);
+            }
+
+            // Determine datetime_resolved
+            $datetimeResolved = null;
+            if (in_array($status, ['RESOLVED', 'CLOSED'])) {
+                // Resolved or closed - set timestamp
+                $datetimeResolved = date('Y-m-d H:i:s');
+            }
+            // If status is ESCALATED, keep it as ESCALATED with no datetime_resolved
+
+            $existingSupport = $ticketSupportModel->where('ticket_id', $ticketId)->first();
+
+            if ($existingSupport) {
+                $updateData = [
+                    'staff_id' => $userId,
+                    'action_taken' => $actionTaken,
+                    'source_of_request' => 'System',
+                    'status' => $status,
+                    'accepted_by' => $userId,
+                ];
+                if ($datetimeResolved) {
+                    $updateData['datetime_resolved'] = $datetimeResolved;
+                }
+                $saved = $ticketSupportModel->update($existingSupport['support_id'], $updateData);
+            } else {
+                $insertData = [
+                    'ticket_id' => $ticketId,
+                    'staff_id' => $userId,
+                    'action_taken' => $actionTaken,
+                    'source_of_request' => 'System',
+                    'accepted_by' => $userId,
+                    'response_time' => 'N/A',
+                    'status' => $status,
+                ];
+                if ($datetimeResolved) {
+                    $insertData['datetime_resolved'] = $datetimeResolved;
+                }
+                $saved = $ticketSupportModel->insert($insertData);
+            }
+
+            if ($saved) {
+                // Update ticket status
+                $updateData = ['status' => $status];
+
+                if (in_array($status, ['RESOLVED', 'CLOSED'])) {
+                    $updateData['resolved_by'] = $userId;
+                }
+
+                $ticketModel->update($ticketId, $updateData);
+
+                // Send notifications
+                $ticketYear = date('Y', strtotime($ticket['date_reported']));
+                $ticketIdFormatted = 'TSR-' . $ticketYear . '-' . str_pad($ticketId, 6, '0', STR_PAD_LEFT);
+
+                if ($status === 'ESCALATED') {
+                    // Keep escalated - notify all technical users
+                    $technicalRoles = ['SDT', 'SDTH', 'DMT', 'DMTH', 'NMT', 'NMTH'];
+                    $technicalUsers = $this->userModel->whereIn('role', $technicalRoles)->findAll();
+                    $message = "Ticket {$ticketIdFormatted} has been updated by {$userName} and remains escalated";
+                    foreach ($technicalUsers as $techUser) {
+                        if ($techUser['user_id'] != $userId) { // Don't notify the person who made the change
+                            $notificationModel->createNotification($techUser['user_id'], $ticketId, $message);
+                        }
+                    }
+                } elseif (in_array($status, ['RESOLVED', 'CLOSED'])) {
+                    // Notify ticket owner
+                    $ticketOwnerId = $ticket['user_id'];
+                    $message = "Your ticket {$ticketIdFormatted} has been {$status} by {$userName}";
+                    $notificationModel->createNotification($ticketOwnerId, $ticketId, $message);
+
+                    // Send email notification if ticket is closed
+                    if ($status === 'CLOSED') {
+                        $this->sendClosedTicketEmail($ticketId, $ticket);
+                    }
+                }
+
+                // Log audit trail
+                $actionVerb = $status === 'ESCALATED' ? 'kept escalated' : "resolved with status {$status}";
+                $auditDescription = "Technical user {$userName} {$actionVerb} ticket {$ticketIdFormatted}";
+
+                log_audit($userId, 'TICKET_ESCALATED_RESOLUTION', $auditDescription, [
+                    'ticket_id' => $ticketId,
+                    'new_data' => [
+                        'status' => $status,
+                        'action_taken' => substr($actionTaken, 0, 200),
+                        'handled_by' => $userName,
+                    ],
+                ]);
+
+                return $this->response->setJSON([
+                    'success' => true,
+                    'message' => 'Ticket resolution saved successfully',
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to save ticket resolution',
+            ]);
+        }
+
         public function getAllTickets()
         {
             $ticketModel = new \App\Models\TicketModel();
@@ -491,6 +641,159 @@ use App\Models\UserModel;
                     $ticket['status'] = 'ON-GOING';
                 }
             }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'tickets' => $tickets,
+            ]);
+        }
+
+        public function createTicket()
+        {
+            $this->setUserSessionDetails();
+
+            $categoryModel = new \App\Models\CategoryModel();
+            $categories = $categoryModel->findAll();
+
+            // Get all employees with their division and position information
+            $employees = $this->userModel->select('tbluser.user_id, tbluser.firstName, tbluser.lastName, tbluser.middleInitial,
+                                                   tbldivision.division, tblposition.position')
+                                         ->join('tbldivision', 'tbldivision.div_id = tbluser.div_id', 'left')
+                                         ->join('tblposition', 'tblposition.pos_id = tbluser.pos_id', 'left')
+                                         ->whereIn('tbluser.role', ['E', 'DC'])
+                                         ->orderBy('tbluser.lastName', 'ASC')
+                                         ->findAll();
+
+            return view('Technical/CreateTicket', [
+                'employees' => $employees,
+                'categories' => $categories,
+            ]);
+        }
+
+        public function submitTicket()
+        {
+            $ticketModel = new \App\Models\TicketModel();
+            $categoryModel = new \App\Models\CategoryModel();
+            $assetModel = new \App\Models\ICTAssetsModel();
+            $notificationModel = new \App\Models\NotificationModel();
+
+            $requestorUserId = $this->request->getPost('requestorName');
+            $position = $this->request->getPost('position');
+            $division = $this->request->getPost('division');
+            $categoryName = $this->request->getPost('category');
+            $categoryDetails = $this->request->getPost('categoryDetails');
+            $problemDescription = $this->request->getPost('problemDescription');
+            $propertyNumber = $this->request->getPost('propertyNumber');
+
+            // Get requestor information
+            $requestor = $this->userModel->getUserWithDivision($requestorUserId);
+            if (!$requestor) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Invalid requestor selected',
+                ]);
+            }
+
+            $requestorName = trim($requestor['lastName'] . ', ' . $requestor['firstName'] . ' ' . ($requestor['middleInitial'] ?? ''));
+
+            // Get category ID
+            $category = $categoryModel->where('category_name', $categoryName)->first();
+            if (!$category) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Invalid category',
+                ]);
+            }
+
+            $catId = $category['cat_id'];
+            $finalPropertyNumber = null;
+
+            // Handle property number for hardware/network categories
+            $categoryUpper = strtoupper($categoryName);
+            $isHardwareCategory = (strpos($categoryUpper, 'HARDWARE') !== false ||
+                                   strpos($categoryUpper, 'LAPTOP') !== false ||
+                                   strpos($categoryUpper, 'PRINTERS') !== false ||
+                                   strpos($categoryUpper, 'SCANNERS') !== false ||
+                                   strpos($categoryUpper, 'NETWORK') !== false);
+
+            if ($isHardwareCategory && !empty($propertyNumber)) {
+                $asset = $assetModel->where('property_number', $propertyNumber)->first();
+                if ($asset) {
+                    $finalPropertyNumber = $asset['property_number'];
+                }
+            }
+
+            $ticketData = [
+                'user_id' => $requestorUserId,
+                'requestor_name' => $requestorName,
+                'position' => $position,
+                'division' => $division,
+                'cat_id' => $catId,
+                'category_details' => $categoryDetails,
+                'problem_description' => $problemDescription,
+                'property_number' => $finalPropertyNumber,
+                'status' => 'OPEN',
+                'date_reported' => date('Y-m-d H:i:s'),
+            ];
+
+            if ($ticketModel->insert($ticketData)) {
+                $ticketId = $ticketModel->getInsertID();
+                $technicalRoles = ['SDT', 'SDTH', 'DMT', 'DMTH', 'NMT', 'NMTH'];
+                $technicalUsers = $this->userModel->whereIn('role', $technicalRoles)->findAll();
+
+                $ticketYear = date('Y');
+                $ticketIdFormatted = 'TSR-' . $ticketYear . '-' . str_pad($ticketId, 6, '0', STR_PAD_LEFT);
+                $technicianName = session()->get('name');
+                $message = "New ticket {$ticketIdFormatted} created by {$technicianName} on behalf of {$requestorName}";
+
+                // Notify all technical users
+                foreach ($technicalUsers as $techUser) {
+                    $notificationModel->createNotification($techUser['user_id'], $ticketId, $message);
+                }
+
+                // Also notify the requestor
+                $requestorMessage = "A ticket {$ticketIdFormatted} has been created on your behalf by {$technicianName}";
+                $notificationModel->createNotification($requestorUserId, $ticketId, $requestorMessage);
+
+                $userId = session()->get('user_id');
+                $auditDescription = "Technical user {$technicianName} created ticket {$ticketIdFormatted} on behalf of {$requestorName} - Category: {$categoryName}";
+
+                log_audit($userId, 'TICKET_CREATE', $auditDescription, [
+                    'ticket_id' => $ticketId,
+                    'new_data' => [
+                        'ticket_id' => $ticketIdFormatted,
+                        'requestor_name' => $requestorName,
+                        'category' => $categoryName,
+                        'category_details' => $categoryDetails,
+                        'problem_description' => $problemDescription,
+                        'property_number' => $finalPropertyNumber,
+                        'status' => 'OPEN',
+                    ],
+                ]);
+
+                return $this->response->setJSON([
+                    'success' => true,
+                    'message' => 'Ticket created successfully',
+                    'ticket_id' => $ticketId,
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to create ticket',
+            ]);
+        }
+
+        public function getCreatedTickets()
+        {
+            $ticketModel = new \App\Models\TicketModel();
+
+            // Get recent tickets (last 50)
+            $tickets = $ticketModel->select('tbl_ticket.*, tblcategory.category_name')
+                ->join('tblcategory', 'tblcategory.cat_id = tbl_ticket.cat_id', 'left')
+                ->orderBy('tbl_ticket.date_reported', 'DESC')
+                ->limit(50)
+                ->findAll();
 
             return $this->response->setJSON([
                 'success' => true,
@@ -2183,33 +2486,90 @@ public function getNetworkSwitchAssets()
     try {
         $db = \Config\Database::connect();
 
-        // Get assets where hardware_id = 8 (Network Switch),
-        // and pull the switch name from tblasset_custom_values (field_id = 10)
-        $assets = $db->query("
-            SELECT
-                a.asset_id,
-                COALESCE(
-                    cv.field_value,
-                    a.property_number,
-                    CONCAT('Asset #', a.asset_id)
-                ) as switch_name,
-                a.serial_number,
-                ht.hardware_type
-            FROM tblict_assets a
-            LEFT JOIN tblhardware_type ht ON ht.hardware_id = a.hardware_id
-            LEFT JOIN tblasset_custom_values cv
-                ON cv.asset_id = a.asset_id
-                AND cv.field_id = 10
-            WHERE ht.hardware_type = 'Network Switch'
-               OR a.hardware_id = 8
-            ORDER BY cv.field_value ASC
+        // Step 1: Find field_ids of custom fields that apply to hardware_id = 8 (Network Switch)
+        $customFields = $db->query("
+            SELECT field_id, field_label
+            FROM tblasset_custom_fields
+            WHERE is_active = 1
+              AND (
+                hardware_type_filter IS NULL
+                OR hardware_type_filter = ''
+                OR FIND_IN_SET('8', hardware_type_filter) > 0
+              )
+            ORDER BY sort_order ASC, field_label ASC
         ")->getResultArray();
+
+        $fieldIds = array_column($customFields, 'field_id');
+
+        // Step 2: Build the asset query
+        // We'll COALESCE across custom field values (first non-null wins),
+        // then fall back to property_number, then serial_number, then Asset #id
+        if (!empty($fieldIds)) {
+            // Build a subquery that picks the first custom value for this asset
+            // among fields relevant to hardware_id = 8
+            $fieldIdList = implode(',', array_map('intval', $fieldIds));
+
+            $assets = $db->query("
+                SELECT
+                    a.asset_id,
+                    a.property_number,
+                    a.serial_number,
+                    ht.hardware_type,
+                    COALESCE(
+                        (
+                            SELECT cv.field_value
+                            FROM tblasset_custom_values cv
+                            INNER JOIN tblasset_custom_fields cf
+                                ON cf.field_id = cv.field_id
+                               AND cf.is_active = 1
+                               AND (
+                                    cf.hardware_type_filter IS NULL
+                                    OR cf.hardware_type_filter = ''
+                                    OR FIND_IN_SET('8', cf.hardware_type_filter) > 0
+                               )
+                            WHERE cv.asset_id = a.asset_id
+                              AND cv.field_value IS NOT NULL
+                              AND cv.field_value != ''
+                            ORDER BY cf.sort_order ASC
+                            LIMIT 1
+                        ),
+                        a.property_number,
+                        a.serial_number,
+                        CONCAT('Asset #', a.asset_id)
+                    ) AS switch_name
+                FROM tblict_assets a
+                LEFT JOIN tblhardware_type ht
+                    ON ht.hardware_id = a.hardware_id
+                WHERE a.hardware_id = 8
+                ORDER BY switch_name ASC
+            ")->getResultArray();
+        } else {
+            // No custom fields defined — fall back to property_number / serial_number
+            $assets = $db->query("
+                SELECT
+                    a.asset_id,
+                    a.property_number,
+                    a.serial_number,
+                    ht.hardware_type,
+                    COALESCE(
+                        a.property_number,
+                        a.serial_number,
+                        CONCAT('Asset #', a.asset_id)
+                    ) AS switch_name
+                FROM tblict_assets a
+                LEFT JOIN tblhardware_type ht
+                    ON ht.hardware_id = a.hardware_id
+                WHERE a.hardware_id = 8
+                ORDER BY switch_name ASC
+            ")->getResultArray();
+        }
 
         return $this->response->setJSON([
             'success' => true,
             'assets'  => $assets ?? [],
-            'count'   => count($assets)
+            'count'   => count($assets ?? [])
         ]);
+
     } catch (\Exception $e) {
         log_message('error', 'Error in getNetworkSwitchAssets: ' . $e->getMessage());
         return $this->response->setJSON([
@@ -2218,7 +2578,6 @@ public function getNetworkSwitchAssets()
         ]);
     }
 }
-
         public function createNetworkSwitchRecord()
         {
             try {
@@ -2651,6 +3010,57 @@ public function getNetworkSwitchAssets()
             }
             $customValueModel->saveCustomValues($assetId, $customFields);
 
+            // Get additional asset details for audit log
+            $db = \Config\Database::connect();
+            $categoryName = $db->table('tblcategory')
+                ->where('cat_id', $categoryId)
+                ->get()
+                ->getRowArray()['category_name'] ?? 'Unknown';
+
+            $hardwareTypeName = null;
+            if ($hardwareTypeId) {
+                $hardwareTypeName = $db->table('tblhardware_type')
+                    ->where('hardware_id', $hardwareTypeId)
+                    ->get()
+                    ->getRowArray()['hardware_type'] ?? null;
+            }
+
+            $endUserName = 'Not Assigned';
+            if (!empty($data['end_user'])) {
+                $endUser = $db->table('tbluser')
+                    ->where('user_id', $data['end_user'])
+                    ->get()
+                    ->getRowArray();
+                if ($endUser) {
+                    $endUserName = trim($endUser['lastName'] . ', ' . $endUser['firstName'] . ' ' . ($endUser['middleInitial'] ?? ''));
+                }
+            }
+
+            // Log audit trail for asset creation
+            $userId = session()->get('user_id');
+            $userName = session()->get('name');
+            $propertyNumber = $data['property_number'] ?? 'N/A';
+            $serialNumber = $data['serial_number'] ?? 'N/A';
+
+            $auditDescription = "User {$userName} created ICT Asset - Property #: {$propertyNumber}, Serial #: {$serialNumber}, Category: {$categoryName}";
+            if ($hardwareTypeName) {
+                $auditDescription .= ", Hardware: {$hardwareTypeName}";
+            }
+            $auditDescription .= ", End User: {$endUserName}";
+
+            log_audit($userId, 'ASSET_CREATE', $auditDescription, [
+                'asset_id' => $assetId,
+                'new_data' => [
+                    'property_number' => $propertyNumber,
+                    'serial_number' => $serialNumber,
+                    'category' => $categoryName,
+                    'hardware_type' => $hardwareTypeName,
+                    'status' => $data['status'] ?? null,
+                    'end_user' => $endUserName,
+                    'custom_fields_count' => count($customFields)
+                ]
+            ]);
+
             // Send email notification to end user if assigned
             if (!empty($data['end_user'])) {
                 try {
@@ -2823,9 +3233,73 @@ public function getNetworkSwitchAssets()
             $customValueModel->saveCustomValues($assetId, $customFields);
             $customValueModel->deleteMissingValues($assetId, array_keys($customFields));
 
+            // Get asset details for audit log
+            $db = \Config\Database::connect();
+            $categoryName = $db->table('tblcategory')
+                ->where('cat_id', $categoryId)
+                ->get()
+                ->getRowArray()['category_name'] ?? 'Unknown';
+
+            // Track changes for audit log
+            $changes = [];
+            if (($existingAsset['property_number'] ?? '') !== ($data['property_number'] ?? '')) {
+                $changes[] = "Property Number: {$existingAsset['property_number']} → {$data['property_number']}";
+            }
+            if (($existingAsset['serial_number'] ?? '') !== ($data['serial_number'] ?? '')) {
+                $changes[] = "Serial Number: {$existingAsset['serial_number']} → {$data['serial_number']}";
+            }
+            if (($existingAsset['status'] ?? '') !== ($data['status'] ?? '')) {
+                $changes[] = "Status: {$existingAsset['status']} → {$data['status']}";
+            }
+
             // Send email notification if end user changed
             $oldEndUser = $existingAsset['end_user'] ?? null;
             $newEndUser = $data['end_user'] ?? null;
+
+            if ($newEndUser != $oldEndUser) {
+                $oldUserName = 'Not Assigned';
+                if ($oldEndUser) {
+                    $oldUser = $db->table('tbluser')->where('user_id', $oldEndUser)->get()->getRowArray();
+                    if ($oldUser) {
+                        $oldUserName = trim($oldUser['lastName'] . ', ' . $oldUser['firstName'] . ' ' . ($oldUser['middleInitial'] ?? ''));
+                    }
+                }
+
+                $newUserName = 'Not Assigned';
+                if ($newEndUser) {
+                    $newUser = $db->table('tbluser')->where('user_id', $newEndUser)->get()->getRowArray();
+                    if ($newUser) {
+                        $newUserName = trim($newUser['lastName'] . ', ' . $newUser['firstName'] . ' ' . ($newUser['middleInitial'] ?? ''));
+                    }
+                }
+
+                $changes[] = "End User: {$oldUserName} → {$newUserName}";
+            }
+
+            // Log audit trail for asset update
+            $userId = session()->get('user_id');
+            $userName = session()->get('name');
+            $propertyNumber = $data['property_number'] ?? 'N/A';
+
+            $changesText = !empty($changes) ? implode(', ', $changes) : 'Custom fields or category updated';
+            $auditDescription = "User {$userName} updated ICT Asset (Property #: {$propertyNumber}) - Changes: {$changesText}";
+
+            log_audit($userId, 'ASSET_UPDATE', $auditDescription, [
+                'asset_id' => $assetId,
+                'old_data' => [
+                    'property_number' => $existingAsset['property_number'] ?? null,
+                    'serial_number' => $existingAsset['serial_number'] ?? null,
+                    'status' => $existingAsset['status'] ?? null,
+                    'end_user' => $oldEndUser
+                ],
+                'new_data' => [
+                    'property_number' => $data['property_number'] ?? null,
+                    'serial_number' => $data['serial_number'] ?? null,
+                    'status' => $data['status'] ?? null,
+                    'end_user' => $newEndUser,
+                    'custom_fields_count' => count($customFields)
+                ]
+            ]);
 
             if ($newEndUser && $newEndUser != $oldEndUser) {
                 try {
@@ -2951,7 +3425,43 @@ public function getNetworkSwitchAssets()
                     ]);
                 }
 
+                // Get asset details before deletion for audit log
+                $categoryName = $db->table('tblcategory')
+                    ->where('cat_id', $asset['category_id'])
+                    ->get()
+                    ->getRowArray()['category_name'] ?? 'Unknown';
+
+                $endUserName = 'Not Assigned';
+                if (!empty($asset['end_user'])) {
+                    $endUser = $db->table('tbluser')
+                        ->where('user_id', $asset['end_user'])
+                        ->get()
+                        ->getRowArray();
+                    if ($endUser) {
+                        $endUserName = trim($endUser['lastName'] . ', ' . $endUser['firstName'] . ' ' . ($endUser['middleInitial'] ?? ''));
+                    }
+                }
+
                 if ($assetModel->delete($assetId)) {
+                    // Log audit trail for asset deletion
+                    $userId = session()->get('user_id');
+                    $userName = session()->get('name');
+                    $propertyNumber = $asset['property_number'] ?? 'N/A';
+                    $serialNumber = $asset['serial_number'] ?? 'N/A';
+
+                    $auditDescription = "User {$userName} deleted ICT Asset - Property #: {$propertyNumber}, Serial #: {$serialNumber}, Category: {$categoryName}, End User: {$endUserName}";
+
+                    log_audit($userId, 'ASSET_DELETE', $auditDescription, [
+                        'asset_id' => $assetId,
+                        'old_data' => [
+                            'property_number' => $propertyNumber,
+                            'serial_number' => $serialNumber,
+                            'category' => $categoryName,
+                            'status' => $asset['status'] ?? null,
+                            'end_user' => $endUserName
+                        ]
+                    ]);
+
                     return $this->response->setJSON([
                         'success' => true,
                         'message' => 'ICT Asset deleted successfully',
@@ -3710,6 +4220,38 @@ public function getNetworkSwitchAssets()
             if ($cpmModel->insert($data)) {
                 $checklistId = $cpmModel->getInsertID();
 
+                // Get end user name for audit log
+                $db = \Config\Database::connect();
+                $endUserName = 'Not Assigned';
+                if ($endUserId) {
+                    $endUser = $db->table('tbluser')
+                        ->where('user_id', $endUserId)
+                        ->get()
+                        ->getRowArray();
+                    if ($endUser) {
+                        $endUserName = trim($endUser['lastName'] . ', ' . $endUser['firstName'] . ' ' . ($endUser['middleInitial'] ?? ''));
+                    }
+                }
+
+                $propertyNumber = $asset['property_number'] ?? 'N/A';
+
+                // Log audit trail for CPM checklist creation
+                $userId = session()->get('user_id');
+                $userName = session()->get('name');
+                $auditDescription = "Technical staff {$userName} created CPM Checklist (ID: {$checklistId}) for Property #: {$propertyNumber}, End User: {$endUserName}";
+
+                log_audit($userId, 'CPM_CREATE', $auditDescription, [
+                    'checklist_id' => $checklistId,
+                    'asset_id' => $assetId,
+                    'new_data' => [
+                        'control_number' => $data['control_number'],
+                        'inspection_date' => $inspectionDate,
+                        'property_number' => $propertyNumber,
+                        'end_user' => $endUserName,
+                        'inspected_by' => $userName
+                    ]
+                ]);
+
                 // NOTE: Email will be sent AFTER technical staff signs the checklist
                 // Removed automatic email sending here
 
@@ -3882,7 +4424,8 @@ public function getNetworkSwitchAssets()
                 'checklist' => $checklist,
                 'inspectorName' => $inspectorName,
                 'endUserName' => $endUserName,
-                'isPrintMode' => true
+                'isPrintMode' => true,
+                'autoprint' => true  // Auto-trigger print dialog
             ];
 
             return view('Technical/CPMChecklist', $data);
@@ -3938,12 +4481,16 @@ public function getNetworkSwitchAssets()
     public function submitSignedCpmChecklist()
     {
         try {
+            log_message('info', 'submitSignedCpmChecklist called');
+
             $cpmModel = new \App\Models\CpmModel();
             $userId = session()->get('user_id');
 
             $checklistId = $this->request->getPost('checklist_id');
+            log_message('info', 'Checklist ID: ' . $checklistId);
 
             if (empty($checklistId)) {
+                log_message('error', 'Checklist ID is empty');
                 return $this->response->setJSON([
                     'success' => false,
                     'message' => 'Checklist ID is required'
@@ -3954,48 +4501,131 @@ public function getNetworkSwitchAssets()
             $checklist = $cpmModel->find($checklistId);
 
             if (!$checklist) {
+                log_message('error', 'Checklist not found: ' . $checklistId);
                 return $this->response->setJSON([
                     'success' => false,
                     'message' => 'Checklist not found'
                 ]);
             }
 
-            // Handle signed PDF file upload
-            $file = $this->request->getFile('checklist_file');
+            // Handle signed PDF file upload (accepts both 'signed_pdf' and 'checklist_file')
+            $file = $this->request->getFile('signed_pdf');
+            if (!$file || !$file->isValid()) {
+                log_message('info', 'signed_pdf not found, trying checklist_file');
+                $file = $this->request->getFile('checklist_file'); // Fallback for old implementation
+            }
+
             $fileName = null;
 
             if ($file && $file->isValid() && !$file->hasMoved()) {
                 $fileName = $file->getRandomName();
-                $file->move(WRITEPATH . 'uploads/cpm_technical_signed', $fileName);
+                log_message('info', 'Saving PDF file: ' . $fileName);
+
+                // Ensure directory exists
+                $uploadPath = WRITEPATH . 'uploads/cpm_technical_signed';
+                if (!is_dir($uploadPath)) {
+                    mkdir($uploadPath, 0755, true);
+                    log_message('info', 'Created directory: ' . $uploadPath);
+                }
+
+                $file->move($uploadPath, $fileName);
+                log_message('info', 'PDF file saved successfully');
             } else {
+                $errorMsg = 'Valid PDF file is required';
+                if ($file) {
+                    $errorMsg .= ' - Error: ' . $file->getErrorString();
+                }
+                log_message('error', $errorMsg);
                 return $this->response->setJSON([
                     'success' => false,
-                    'message' => 'Valid PDF file is required'
+                    'message' => $errorMsg
                 ]);
             }
 
-            // Handle signature data
-            $signatureData = $this->request->getPost('signature_data');
+            // Handle signature image file upload (accepts both 'signature_image' and 'signature_data')
+            $signatureFile = $this->request->getFile('signature_image');
+            $signatureFileName = null;
+            $signatureData = null;
+
+            if ($signatureFile && $signatureFile->isValid() && !$signatureFile->hasMoved()) {
+                // Save signature image file
+                $signatureFileName = 'signature_' . $checklistId . '_' . time() . '.' . $signatureFile->getExtension();
+                log_message('info', 'Saving signature file: ' . $signatureFileName);
+
+                $uploadPath = WRITEPATH . 'uploads/cpm_technical_signed';
+                $signatureFile->move($uploadPath, $signatureFileName);
+                log_message('info', 'Signature file saved successfully');
+            } else {
+                // Fallback: Check for base64 signature data (current implementation)
+                log_message('info', 'signature_image not found, trying signature_data');
+                $signatureData = $this->request->getPost('signature_data');
+
+                if ($signatureData) {
+                    log_message('info', 'signature_data received (base64)');
+                } else {
+                    log_message('warning', 'No signature data provided');
+                }
+            }
 
             // Update checklist with technical signature
             $updateData = [
                 'technical_signed_file' => $fileName,
-                'technical_signature_data' => $signatureData,
+                'technical_signature_file' => $signatureFileName,  // New: separate signature file
+                'technical_signature_data' => $signatureData,       // Old: base64 data (for backward compatibility)
                 'technical_signed_date' => date('Y-m-d H:i:s'),
                 'email_sent_to_employee' => 0  // Will be set to 1 after email is sent
             ];
 
+            log_message('info', 'Updating checklist with data: ' . json_encode([
+                'technical_signed_file' => $fileName,
+                'has_signature_file' => !empty($signatureFileName),
+                'has_signature_data' => !empty($signatureData)
+            ]));
+
             if ($cpmModel->update($checklistId, $updateData)) {
+                log_message('info', 'Checklist updated successfully');
+
+                // Get asset and end user details for audit log
+                $db = \Config\Database::connect();
+                $asset = $db->table('tblict_assets')
+                    ->select('property_number')
+                    ->where('asset_id', $checklist['asset_id'])
+                    ->get()
+                    ->getRowArray();
+
+                $endUserName = 'Not Assigned';
+                if (!empty($checklist['end_user_id'])) {
+                    $endUser = $db->table('tbluser')
+                        ->where('user_id', $checklist['end_user_id'])
+                        ->get()
+                        ->getRowArray();
+                    if ($endUser) {
+                        $endUserName = trim($endUser['lastName'] . ', ' . $endUser['firstName'] . ' ' . ($endUser['middleInitial'] ?? ''));
+                    }
+                }
+
+                $propertyNumber = $asset['property_number'] ?? 'N/A';
+
+                // Log audit trail for CPM checklist signing
+                $techUserId = session()->get('user_id');
+                $techUserName = session()->get('name');
+                $auditDescription = "Technical staff {$techUserName} signed CPM Checklist (ID: {$checklistId}) for Property #: {$propertyNumber}, End User: {$endUserName}";
+
+                log_audit($techUserId, 'CPM_SIGN', $auditDescription, [
+                    'checklist_id' => $checklistId,
+                    'asset_id' => $checklist['asset_id'],
+                    'new_data' => [
+                        'control_number' => $checklist['control_number'],
+                        'property_number' => $propertyNumber,
+                        'end_user' => $endUserName,
+                        'signed_by' => $techUserName,
+                        'signed_date' => $updateData['technical_signed_date']
+                    ]
+                ]);
+
                 // NOW send email to end user
                 if (!empty($checklist['end_user_id'])) {
                     try {
-                        $db = \Config\Database::connect();
-                        $asset = $db->table('tblict_assets')
-                            ->select('property_number')
-                            ->where('asset_id', $checklist['asset_id'])
-                            ->get()
-                            ->getRowArray();
-
                         $this->sendCpmChecklistEmail($checklistId, $checklist['end_user_id'], $asset);
 
                         // Mark email as sent
@@ -4058,6 +4688,41 @@ public function getNetworkSwitchAssets()
         } catch (\Exception $e) {
             log_message('error', 'Error in viewSignedCpmChecklist: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Failed to view signed PDF');
+        }
+    }
+
+    public function viewSubmittedCpmChecklist($checklistId)
+    {
+        try {
+            $submissionModel = new \App\Models\CpmSubmissionModel();
+
+            // Get submission by checklist ID
+            $submission = $submissionModel->where('checklist_id', $checklistId)->first();
+
+            if (!$submission) {
+                return redirect()->back()->with('error', 'Submission not found');
+            }
+
+            // Check if file exists
+            if (empty($submission['submitted_file'])) {
+                return redirect()->back()->with('error', 'Submitted file not found');
+            }
+
+            $filePath = WRITEPATH . 'uploads/cpm_submissions/' . $submission['submitted_file'];
+
+            if (!file_exists($filePath)) {
+                return redirect()->back()->with('error', 'File not found on server');
+            }
+
+            // Set headers to display PDF in browser
+            return $this->response
+                        ->setHeader('Content-Type', 'application/pdf')
+                        ->setHeader('Content-Disposition', 'inline; filename="submitted_checklist_' . $checklistId . '.pdf"')
+                        ->setBody(file_get_contents($filePath));
+
+        } catch (\Exception $e) {
+            log_message('error', 'Error in viewSubmittedCpmChecklist: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to view submitted PDF');
         }
     }
 

@@ -12,6 +12,19 @@ let currentEditId = null;
 let searchTimeout = null;
 let selectedHardwareTypeFilter = '';
 
+// CPM Checklist Signing Variables (matches Employee implementation)
+let currentSignChecklistId = null;
+let uploadedChecklistPdfFile = null;
+let checklistPdfDoc = null;
+let checklistSignatureImageData = null;
+let checklistSignatureRotation = 0;
+let checklistSignatureWidth = 150;
+let checklistSignatureOpacity = 100;
+let checklistSignaturePosition = { x: 50, y: 50 };
+let isChecklistDragging = false;
+let isChecklistResizing = false;
+let checklistDragOffset = { x: 0, y: 0 };
+
 const ITEMS_PER_PAGE = 10;
 let currentPage = 1;
 
@@ -981,18 +994,6 @@ function viewSignedChecklist(checklistId) {
     window.open(viewUrl, '_blank');
 }
 
-let currentSignChecklistId = null;
-let checklistPdfDoc = null;
-let checklistSignatureData = null;
-let checklistSignatureRotation = 0;
-let checklistSignatureWidth = 150;
-let checklistSignatureOpacity = 100;
-let checklistSignaturePosition = { x: 50, y: 50 };
-let isChecklistDragging = false;
-let isChecklistResizing = false;
-let checklistDragOffset = { x: 0, y: 0 };
-let isChecklistSignatureAttached = false;
-
 async function openSignChecklistModal(checklistId) {
     currentSignChecklistId = checklistId;
 
@@ -1003,47 +1004,84 @@ async function openSignChecklistModal(checklistId) {
         <div class="modal fade" id="signChecklistModal" tabindex="-1">
             <div class="modal-dialog modal-xl">
                 <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Sign CPM Checklist</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title">
+                            <i class="bx bx-edit"></i> Sign & Submit CPM Checklist
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
                     <form id="signChecklistForm" enctype="multipart/form-data">
                         <div class="modal-body">
-                            <input type="hidden" id="sign_checklist_id" name="checklist_id">
+                            <input type="hidden" id="sign_checklist_id" name="checklist_id" value="${checklistId}">
 
-                            <div id="checklistPreviewContainer" class="mb-3">
-                                <label class="form-label fw-semibold">Preview CPM Checklist and Attach Signature</label>
+                            <!-- Step 1: Download Checklist -->
+                            <div class="alert alert-info">
+                                <h6 class="alert-heading">
+                                    <i class="bx bx-info-circle"></i> Instructions
+                                </h6>
+                                <ol class="mb-0 ps-3">
+                                    <li>Download the CPM Checklist PDF using the button below (optional - for reference)</li>
+                                    <li>Upload the signed PDF file</li>
+                                    <li>Upload your signature image and position it on the preview</li>
+                                    <li>Submit to send the signed checklist to the employee</li>
+                                </ol>
+                            </div>
+
+                            <!-- Download Button -->
+                            <div class="mb-3 text-center">
+                                <button type="button" class="btn btn-outline-secondary" onclick="downloadCpmChecklist(${checklistId})">
+                                    <i class="bx bx-download"></i> Download CPM Checklist PDF (Optional)
+                                </button>
+                            </div>
+
+                            <hr>
+
+                            <!-- Upload Signed PDF -->
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    Upload Checklist PDF <span class="text-danger">*</span>
+                                </label>
+                                <input type="file" class="form-control" id="checklistPdfInput" name="checklist_file" accept="application/pdf" required>
+                                <small class="text-muted">Upload the checklist PDF</small>
+                            </div>
+
+                            <!-- PDF Preview with Signature Overlay -->
+                            <div id="pdfPreviewContainer" style="display: none;" class="mb-3">
+                                <label class="form-label fw-semibold">Preview PDF and Attach Signature</label>
                                 <div class="border rounded p-2" style="background-color: #f8f9fa;">
-                                    <div id="checklistCanvasContainer" style="position: relative; background: white; max-height: 600px; overflow: auto; display: flex; justify-content: center;">
-                                        <canvas id="checklistCanvas" style="display: block; max-width: 100%; height: auto;"></canvas>
-                                        <div id="checklistSignatureOverlay" style="display: none; position: absolute; cursor: move; border: 2px dashed #007bff; z-index: 10;">
-                                            <img id="checklistSignatureImage" src="" alt="Signature" style="width: 100%; height: 100%; pointer-events: none;">
+                                    <div id="pdfCanvasContainer" style="position: relative; background: white; min-height: 600px; overflow: auto;">
+                                        <canvas id="pdfCanvas" style="display: block; margin: 0 auto;"></canvas>
+                                        <!-- Signature overlay -->
+                                        <div id="signatureOverlay" style="display: none; position: absolute; cursor: move; border: 2px dashed #007bff; z-index: 10;">
+                                            <img id="signatureImage" src="" alt="Signature" style="width: 100%; height: 100%; pointer-events: none;">
                                             <div class="resize-handle" style="position: absolute; bottom: -5px; right: -5px; width: 10px; height: 10px; background: #007bff; cursor: se-resize; border-radius: 50%;"></div>
                                         </div>
                                     </div>
                                     <div class="mt-2 text-muted small">
-                                        <i class="bx bx-info-circle"></i> Upload a signature to place it on the checklist. Drag to move, use handles to resize.
+                                        <i class="bx bx-info-circle"></i> Upload a signature to place it on the PDF. Drag to move, use handles to resize.
                                     </div>
                                 </div>
                             </div>
 
-                            <div id="checklistSignatureContainer" class="mb-3">
+                            <!-- Signature Section -->
+                            <div id="signatureContainer" style="display: none;" class="mb-3">
                                 <label class="form-label fw-semibold">
                                     Upload Your Signature <span class="text-danger">*</span>
                                 </label>
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-8">
-                                        <input type="file" id="checklistSignatureInput" class="form-control" accept="image/*" required>
+                                        <input type="file" id="signatureInput" class="form-control" accept="image/*">
                                         <small class="text-muted">Upload an image of your signature (PNG, JPG, etc.)</small>
                                     </div>
-                                    <div class="col-md-4" id="checklistSignatureControls" style="display: none;">
+                                    <div class="col-md-4" id="signatureControls" style="display: none;">
                                         <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="removeChecklistSignature()">
                                             <i class="bx bx-trash"></i> Remove Signature
                                         </button>
                                     </div>
                                 </div>
 
-                                <div id="checklistSignatureEditor" style="display: none;" class="mt-3">
+                                <!-- Signature Transformation Controls -->
+                                <div id="signatureEditor" style="display: none;" class="mt-3">
                                     <div class="border rounded p-3" style="background-color: white;">
                                         <h6 class="mb-3">Adjust Signature</h6>
                                         <div class="row g-3">
@@ -1063,33 +1101,30 @@ async function openSignChecklistModal(checklistId) {
                                                 <div class="text-center small"><span id="checklistOpacityValue">100</span>%</div>
                                             </div>
                                         </div>
-                                        <div class="mt-3 d-flex gap-2 flex-wrap">
+                                        <div class="mt-3 d-flex gap-2">
                                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetChecklistSignaturePosition()">
                                                 <i class="bx bx-reset"></i> Reset Position
                                             </button>
                                             <button type="button" class="btn btn-sm btn-outline-primary" onclick="centerChecklistSignature()">
                                                 <i class="bx bx-bullseye"></i> Center
                                             </button>
-                                            <button type="button" class="btn btn-sm btn-success" id="attachSignatureBtn" onclick="attachSignatureToChecklist()">
-                                                <i class="bx bx-check"></i> Attach Signature to Checklist
-                                            </button>
-                                        </div>
-                                        <div id="signatureAttachedNotice" class="alert alert-success mt-3" style="display: none;">
-                                            <i class="bx bx-check-circle"></i> Signature attached! You can now submit the form.
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
+                            <!-- Remarks -->
                             <div class="mb-3">
                                 <label class="form-label fw-semibold">Remarks (Optional)</label>
                                 <textarea class="form-control" name="remarks" rows="3" placeholder="Add any remarks or comments..."></textarea>
                             </div>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="bx bx-x"></i> Cancel
+                            </button>
                             <button type="submit" class="btn btn-primary">
-                                <i class="bx bx-send"></i> Sign & Send to Employee
+                                <i class="bx bx-send"></i> Submit & Send to Employee
                             </button>
                         </div>
                     </form>
@@ -1105,21 +1140,489 @@ async function openSignChecklistModal(checklistId) {
 
     const modal = new bootstrap.Modal(document.getElementById('signChecklistModal'));
 
-    document.getElementById('sign_checklist_id').value = checklistId;
-
-    initializeChecklistSigningListeners();
+    // Initialize file upload listeners
+    initializeSignChecklistFileUploads();
 
     modal.show();
+}
 
-    await loadChecklistOnCanvas(checklistId);
+function downloadCpmChecklist(checklistId) {
+    const printUrl = `<?= base_url('technical/printCpmChecklist') ?>/${checklistId}`;
+    window.open(printUrl, '_blank');
+}
+
+function initializeSignChecklistFileUploads() {
+    // PDF file upload handler
+    const pdfInput = document.getElementById('checklistPdfInput');
+    if (pdfInput) {
+        pdfInput.addEventListener('change', handleChecklistPdfUpload);
+    }
+
+    // Signature image upload handler
+    const signatureInput = document.getElementById('signatureInput');
+    if (signatureInput) {
+        signatureInput.addEventListener('change', handleChecklistSignatureUpload);
+    }
+
+    // Initialize signature controls
+    initializeChecklistSignatureControls();
+
+    // Initialize drag and drop for signature
+    initializeChecklistDragAndDrop();
+
+    // Form submit handler
+    const form = document.getElementById('signChecklistForm');
+    if (form) {
+        form.addEventListener('submit', handleSignChecklistSubmit);
+    }
+}
+
+async function handleChecklistPdfUpload(event) {
+    const file = event.target.files[0];
+    if (!file) {
+        hideChecklistPdfPreview();
+        return;
+    }
+
+    if (file.type !== 'application/pdf') {
+        alert('Only PDF files are allowed');
+        event.target.value = '';
+        hideChecklistPdfPreview();
+        return;
+    }
+
+    uploadedChecklistPdfFile = file;
+    await renderChecklistPdfOnCanvas(file);
+}
+
+function hideChecklistPdfPreview() {
+    const previewContainer = document.getElementById('pdfPreviewContainer');
+    const signatureContainer = document.getElementById('signatureContainer');
+
+    if (previewContainer) previewContainer.style.display = 'none';
+    if (signatureContainer) signatureContainer.style.display = 'none';
+}
+
+async function renderChecklistPdfOnCanvas(file) {
+    const previewContainer = document.getElementById('pdfPreviewContainer');
+    const signatureContainer = document.getElementById('signatureContainer');
+
+    if (!previewContainer || !signatureContainer) return;
+
+    // Show the containers
+    previewContainer.style.display = 'block';
+    signatureContainer.style.display = 'block';
+
+    try {
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        checklistPdfDoc = await loadingTask.promise;
+
+        // Render first page
+        await renderChecklistPdfPage(1);
+    } catch (error) {
+        console.error('Error loading PDF:', error);
+        alert('Failed to load PDF. Please try again.');
+    }
+}
+
+async function renderChecklistPdfPage(pageNum) {
+    const page = await checklistPdfDoc.getPage(pageNum);
+    const canvas = document.getElementById('pdfCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Get the page viewport at scale 1.0
+    const viewport = page.getViewport({ scale: 1.0 });
+
+    // Calculate scale to fit container width while maintaining quality
+    const container = canvas.parentElement;
+    const containerWidth = container.clientWidth - 40; // Account for padding
+
+    // Use higher scale for better quality (2.0 or higher)
+    let scale = Math.min(containerWidth / viewport.width, 2.5);
+
+    // Ensure minimum scale for readability
+    scale = Math.max(scale, 2.0);
+
+    const scaledViewport = page.getViewport({ scale: scale });
+
+    // Set canvas dimensions to match scaled viewport
+    canvas.width = scaledViewport.width;
+    canvas.height = scaledViewport.height;
+
+    // Apply CSS to scale down for display (keeps high resolution)
+    const displayScale = containerWidth / scaledViewport.width;
+    if (displayScale < 1) {
+        canvas.style.width = (scaledViewport.width * displayScale) + 'px';
+        canvas.style.height = (scaledViewport.height * displayScale) + 'px';
+    } else {
+        canvas.style.width = scaledViewport.width + 'px';
+        canvas.style.height = scaledViewport.height + 'px';
+    }
+
+    const renderContext = {
+        canvasContext: ctx,
+        viewport: scaledViewport
+    };
+
+    await page.render(renderContext).promise;
+
+    console.log('PDF rendered at scale:', scale);
+    console.log('Canvas dimensions:', canvas.width, 'x', canvas.height);
+    console.log('Display dimensions:', canvas.style.width, 'x', canvas.style.height);
+}
+
+function handleChecklistSignatureUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+        alert('Please upload a valid image file');
+        event.target.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        checklistSignatureImageData = e.target.result;
+
+        const overlay = document.getElementById('signatureOverlay');
+        const signatureImg = document.getElementById('signatureImage');
+        const editor = document.getElementById('signatureEditor');
+        const controls = document.getElementById('signatureControls');
+
+        if (overlay && signatureImg && editor) {
+            signatureImg.src = checklistSignatureImageData;
+            overlay.style.display = 'block';
+            editor.style.display = 'block';
+            if (controls) controls.style.display = 'block';
+
+            // Reset controls
+            checklistSignatureRotation = 0;
+            checklistSignatureWidth = 150;
+            checklistSignatureOpacity = 100;
+            checklistSignaturePosition = { x: 50, y: 50 };
+
+            document.getElementById('checklistRotateSlider').value = 0;
+            document.getElementById('checklistWidthSlider').value = 150;
+            document.getElementById('checklistOpacitySlider').value = 100;
+            document.getElementById('checklistRotateValue').textContent = '0';
+            document.getElementById('checklistWidthValue').textContent = '150';
+            document.getElementById('checklistOpacityValue').textContent = '100';
+
+            updateChecklistSignatureOverlay();
+        }
+    };
+    reader.readAsDataURL(file);
+}
+
+function initializeChecklistSignatureControls() {
+    const rotateSlider = document.getElementById('checklistRotateSlider');
+    const widthSlider = document.getElementById('checklistWidthSlider');
+    const opacitySlider = document.getElementById('checklistOpacitySlider');
+
+    if (rotateSlider) {
+        rotateSlider.addEventListener('input', function() {
+            checklistSignatureRotation = this.value;
+            document.getElementById('checklistRotateValue').textContent = this.value;
+            updateChecklistSignatureOverlay();
+        });
+    }
+
+    if (widthSlider) {
+        widthSlider.addEventListener('input', function() {
+            checklistSignatureWidth = this.value;
+            document.getElementById('checklistWidthValue').textContent = this.value;
+            updateChecklistSignatureOverlay();
+        });
+    }
+
+    if (opacitySlider) {
+        opacitySlider.addEventListener('input', function() {
+            checklistSignatureOpacity = this.value;
+            document.getElementById('checklistOpacityValue').textContent = this.value;
+            updateChecklistSignatureOverlay();
+        });
+    }
+}
+
+function updateChecklistSignatureOverlay() {
+    const overlay = document.getElementById('signatureOverlay');
+    const canvas = document.getElementById('pdfCanvas');
+
+    if (!overlay || !canvas) return;
+
+    // Get canvas position within the container
+    const canvasRect = canvas.getBoundingClientRect();
+    const containerRect = canvas.parentElement.getBoundingClientRect();
+
+    // Calculate offset of canvas within container
+    const canvasOffsetX = canvasRect.left - containerRect.left;
+    const canvasOffsetY = canvasRect.top - containerRect.top;
+
+    // Convert from canvas pixel coordinates to screen coordinates
+    const scaleX = canvasRect.width / canvas.width;
+    const scaleY = canvasRect.height / canvas.height;
+
+    const displayX = checklistSignaturePosition.x * scaleX;
+    const displayY = checklistSignaturePosition.y * scaleY;
+    const displayWidth = checklistSignatureWidth * scaleX;
+
+    // Position overlay relative to canvas position in container
+    overlay.style.left = (canvasOffsetX + displayX) + 'px';
+    overlay.style.top = (canvasOffsetY + displayY) + 'px';
+    overlay.style.width = displayWidth + 'px';
+    overlay.style.opacity = checklistSignatureOpacity / 100;
+    overlay.style.transform = `rotate(${checklistSignatureRotation}deg)`;
+    overlay.style.transformOrigin = 'top left';
+}
+
+function resetChecklistSignaturePosition() {
+    checklistSignaturePosition = { x: 50, y: 50 };
+    checklistSignatureRotation = 0;
+    checklistSignatureWidth = 150;
+    checklistSignatureOpacity = 100;
+
+    document.getElementById('checklistRotateSlider').value = 0;
+    document.getElementById('checklistWidthSlider').value = 150;
+    document.getElementById('checklistOpacitySlider').value = 100;
+    document.getElementById('checklistRotateValue').textContent = '0';
+    document.getElementById('checklistWidthValue').textContent = '150';
+    document.getElementById('checklistOpacityValue').textContent = '100';
+
+    updateChecklistSignatureOverlay();
+}
+
+function centerChecklistSignature() {
+    const canvas = document.getElementById('pdfCanvas');
+    const overlay = document.getElementById('signatureOverlay');
+
+    if (canvas && overlay) {
+        // Center based on canvas pixel dimensions
+        checklistSignaturePosition.x = (canvas.width - checklistSignatureWidth) / 2;
+
+        // Calculate signature height in canvas pixels
+        const signatureImg = overlay.querySelector('img');
+        if (signatureImg && signatureImg.naturalWidth > 0) {
+            const aspectRatio = signatureImg.naturalHeight / signatureImg.naturalWidth;
+            const signatureHeight = checklistSignatureWidth * aspectRatio;
+            checklistSignaturePosition.y = (canvas.height - signatureHeight) / 2;
+        } else {
+            checklistSignaturePosition.y = canvas.height / 3; // Default to upper third
+        }
+
+        updateChecklistSignatureOverlay();
+    }
+}
+
+function removeChecklistSignature() {
+    checklistSignatureImageData = null;
+    const overlay = document.getElementById('signatureOverlay');
+    const editor = document.getElementById('signatureEditor');
+    const controls = document.getElementById('signatureControls');
+    const signatureInput = document.getElementById('signatureInput');
+
+    if (overlay) overlay.style.display = 'none';
+    if (editor) editor.style.display = 'none';
+    if (controls) controls.style.display = 'none';
+    if (signatureInput) signatureInput.value = '';
+}
+
+function initializeChecklistDragAndDrop() {
+    const overlay = document.getElementById('signatureOverlay');
+
+    if (!overlay) return;
+
+    overlay.addEventListener('mousedown', function(e) {
+        if (e.target.classList.contains('resize-handle')) {
+            isChecklistResizing = true;
+        } else {
+            isChecklistDragging = true;
+            const rect = overlay.getBoundingClientRect();
+            const canvas = document.getElementById('pdfCanvas');
+            const canvasRect = canvas.getBoundingClientRect();
+
+            // Calculate offset relative to the overlay's current position
+            checklistDragOffset.x = e.clientX - rect.left;
+            checklistDragOffset.y = e.clientY - rect.top;
+        }
+        e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e) {
+        if (isChecklistDragging) {
+            const canvas = document.getElementById('pdfCanvas');
+            const canvasRect = canvas.getBoundingClientRect();
+
+            // Calculate position in screen coordinates
+            const screenX = e.clientX - canvasRect.left - checklistDragOffset.x;
+            const screenY = e.clientY - canvasRect.top - checklistDragOffset.y;
+
+            // Convert to canvas pixel coordinates (accounting for CSS scaling)
+            const scaleX = canvas.width / canvasRect.width;
+            const scaleY = canvas.height / canvasRect.height;
+
+            // Store position in actual canvas pixel coordinates
+            checklistSignaturePosition.x = Math.max(0, Math.min(screenX * scaleX, canvas.width - checklistSignatureWidth));
+            checklistSignaturePosition.y = Math.max(0, Math.min(screenY * scaleY, canvas.height - 50));
+
+            updateChecklistSignatureOverlay();
+        } else if (isChecklistResizing) {
+            const overlay = document.getElementById('signatureOverlay');
+            const canvas = document.getElementById('pdfCanvas');
+            const rect = overlay.getBoundingClientRect();
+            const canvasRect = canvas.getBoundingClientRect();
+
+            // Calculate new width in screen coordinates
+            const screenWidth = e.clientX - rect.left;
+
+            // Convert to canvas pixel width
+            const scaleX = canvas.width / canvasRect.width;
+            const canvasWidth = screenWidth * scaleX;
+
+            if (canvasWidth > 50 && canvasWidth < 400) {
+                checklistSignatureWidth = canvasWidth;
+                document.getElementById('checklistWidthSlider').value = Math.round(canvasWidth);
+                document.getElementById('checklistWidthValue').textContent = Math.round(canvasWidth);
+                updateChecklistSignatureOverlay();
+            }
+        }
+    });
+
+    document.addEventListener('mouseup', function() {
+        isChecklistDragging = false;
+        isChecklistResizing = false;
+    });
+}
+
+async function handleSignChecklistSubmit(e) {
+    e.preventDefault();
+
+    const form = document.getElementById('signChecklistForm');
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+    }
+
+    if (!uploadedChecklistPdfFile) {
+        alert('Please upload a PDF file');
+        return;
+    }
+
+    if (!checklistSignatureImageData) {
+        alert('Please upload your signature');
+        return;
+    }
+
+    try {
+        // Generate PDF with signature overlay
+        const signedPdfBlob = await generateChecklistSignedPdf();
+
+        // Create FormData with all the information
+        const formData = new FormData();
+        formData.append('checklist_id', currentSignChecklistId);
+        formData.append('checklist_file', signedPdfBlob, 'signed_checklist.pdf');
+        formData.append('signature_data', checklistSignatureImageData);
+        formData.append('remarks', form.querySelector('textarea[name="remarks"]').value || '');
+
+        const response = await fetch('<?= base_url('technical/submitSignedCpmChecklist') ?>', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('signChecklistModal')).hide();
+            alert(data.message || 'Checklist signed and sent to employee successfully!');
+            loadAssets();
+        } else {
+            alert('Error: ' + (data.message || 'Failed to submit signed checklist'));
+        }
+    } catch (error) {
+        console.error('Error submitting signed checklist:', error);
+        alert('Failed to submit signed checklist: ' + error.message);
+    }
+}
+
+async function generateChecklistSignedPdf() {
+    try {
+        // Get the PDF canvas
+        const pdfCanvas = document.getElementById('pdfCanvas');
+        if (!pdfCanvas) {
+            throw new Error('PDF canvas not found');
+        }
+
+        // Create a temporary canvas to combine PDF and signature
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = pdfCanvas.width;
+        tempCanvas.height = pdfCanvas.height;
+        const tempCtx = tempCanvas.getContext('2d');
+
+        // Draw the PDF
+        tempCtx.drawImage(pdfCanvas, 0, 0);
+
+        // Draw the signature if exists
+        if (checklistSignatureImageData) {
+            const signatureImg = new Image();
+            await new Promise((resolve, reject) => {
+                signatureImg.onload = resolve;
+                signatureImg.onerror = reject;
+                signatureImg.src = checklistSignatureImageData;
+            });
+
+            tempCtx.save();
+            tempCtx.globalAlpha = checklistSignatureOpacity / 100;
+
+            // Calculate signature height maintaining aspect ratio
+            const signatureHeight = (checklistSignatureWidth * signatureImg.naturalHeight) / signatureImg.naturalWidth;
+
+            // Apply rotation
+            if (checklistSignatureRotation !== 0) {
+                const centerX = checklistSignaturePosition.x + checklistSignatureWidth / 2;
+                const centerY = checklistSignaturePosition.y + signatureHeight / 2;
+                tempCtx.translate(centerX, centerY);
+                tempCtx.rotate((checklistSignatureRotation * Math.PI) / 180);
+                tempCtx.translate(-centerX, -centerY);
+            }
+
+            // Draw the signature
+            tempCtx.drawImage(
+                signatureImg,
+                checklistSignaturePosition.x,
+                checklistSignaturePosition.y,
+                checklistSignatureWidth,
+                signatureHeight
+            );
+
+            tempCtx.restore();
+        }
+
+        // Convert canvas to PDF
+        const imgData = tempCanvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+            orientation: tempCanvas.width > tempCanvas.height ? 'landscape' : 'portrait',
+            unit: 'px',
+            format: [tempCanvas.width, tempCanvas.height]
+        });
+
+        pdf.addImage(imgData, 'PNG', 0, 0, tempCanvas.width, tempCanvas.height);
+        return pdf.output('blob');
+
+    } catch (error) {
+        console.error('Error generating PDF:', error);
+        throw error;
+    }
 }
 
 function viewSubmittedCpmChecklist(checklistId, filePath) {
-    if (!filePath) {
-        alert('Submitted file not found');
+    if (!checklistId) {
+        alert('Checklist ID not found');
         return;
     }
-    const fileUrl = `<?= base_url('writable/uploads/cpm_submissions/') ?>${filePath}`;
+    // Use controller endpoint to serve the file securely
+    const fileUrl = `<?= base_url('technical/viewSubmittedCpmChecklist') ?>/${checklistId}`;
     window.open(fileUrl, '_blank');
 }
 
@@ -1591,547 +2094,4 @@ document.addEventListener('click', function (e) {
         });
     }
 });
-
-function initializeChecklistSigningListeners() {
-    const sigInput = document.getElementById('checklistSignatureInput');
-    if (sigInput) {
-        sigInput.addEventListener('change', handleChecklistSignatureUpload);
-    }
-
-    initializeChecklistSignatureControls();
-
-    initializeChecklistDragAndDrop();
-
-    document.getElementById('signChecklistForm').addEventListener('submit', handleChecklistSignSubmit);
-}
-
-async function loadChecklistOnCanvas(checklistId) {
-    const canvas = document.getElementById('checklistCanvas');
-    const ctx = canvas.getContext('2d');
-    const container = document.getElementById('checklistCanvasContainer');
-
-    // Hide canvas (will be rendered in background for PDF only)
-    canvas.style.display = 'none';
-
-    // Clean up old elements
-    container.querySelectorAll('.checklist-preview-iframe, .checklist-error-box, .checklist-loader')
-             .forEach(el => el.remove());
-
-    Object.assign(container.style, {
-        display: 'block',
-        position: 'relative',
-        maxHeight: '600px',
-        overflow: 'auto',
-        background: '#fff',
-        minHeight: '200px',
-    });
-
-    // Create loader
-    const loader = document.createElement('div');
-    loader.className = 'checklist-loader';
-    loader.style.cssText = `
-        display:flex; align-items:center; justify-content:center;
-        min-height:200px; width:100%; font-size:14px; color:#666;
-        flex-direction:column; gap:12px;
-    `;
-    loader.innerHTML = `
-        <div style="width:40px;height:40px;border:3px solid #e2e8f0;
-                    border-top-color:#3b82f6;border-radius:50%;
-                    animation:cpm-spin .8s linear infinite;"></div>
-        <span>Loading checklist preview…</span>
-        <style>@keyframes cpm-spin{to{transform:rotate(360deg)}}</style>
-    `;
-    container.appendChild(loader);
-
-    // Create preview iframe (visible to user)
-    const previewIframe = document.createElement('iframe');
-    previewIframe.className = 'checklist-preview-iframe';
-    Object.assign(previewIframe.style, {
-        display: 'none',
-        width: '100%',
-        height: '200px',
-        border: 'none',
-        background: '#fff',
-        overflow: 'hidden',
-    });
-    container.appendChild(previewIframe);
-
-    const checklistUrl = `<?= base_url('technical/printCpmChecklist') ?>/${checklistId}`;
-
-    return new Promise((resolve, reject) => {
-        let loadTimeout;
-
-        previewIframe.onload = async function() {
-            try {
-                if (loadTimeout) clearTimeout(loadTimeout);
-
-                const iframeWin = previewIframe.contentWindow;
-                const iframeDoc = previewIframe.contentDocument || iframeWin.document;
-
-                // Wait for content to render
-                await new Promise(r => setTimeout(r, 1500));
-
-                // Hide print button
-                const printBtn = iframeDoc.querySelector('.print-button-container');
-                if (printBtn) printBtn.style.display = 'none';
-
-                // Style adjustments for better display
-                Object.assign(iframeDoc.body.style, {
-                    display: 'block',
-                    padding: '0',
-                    margin: '0',
-                    background: '#fff',
-                    minHeight: 'auto',
-                });
-
-                const wrapper = iframeDoc.querySelector('.form-wrapper');
-                if (wrapper) {
-                    Object.assign(wrapper.style, {
-                        maxWidth: '100%',
-                        width: '100%',
-                        boxShadow: 'none',
-                        border: 'none',
-                        padding: '20px 24px',
-                        margin: '0',
-                    });
-                }
-
-                await new Promise(r => setTimeout(r, 300));
-
-                // Resize iframe to content height
-                previewIframe.style.height = 'auto';
-                const contentH = Math.max(
-                    iframeDoc.body.scrollHeight,
-                    iframeDoc.documentElement.scrollHeight,
-                    500
-                );
-                previewIframe.style.height = contentH + 'px';
-
-                // Hide loader, show iframe
-                loader.style.display = 'none';
-                previewIframe.style.display = 'block';
-
-                // Don't render canvas here - will do it at submission time with signature
-                resolve();
-
-            } catch (err) {
-                console.error('Error loading checklist:', err);
-                loader.style.display = 'none';
-                _showChecklistError(container, err.message);
-                reject(err);
-            }
-        };
-
-        previewIframe.onerror = function() {
-            if (loadTimeout) clearTimeout(loadTimeout);
-            loader.style.display = 'none';
-            _showChecklistError(container, 'Failed to load checklist');
-            reject(new Error('Failed to load checklist'));
-        };
-
-        loadTimeout = setTimeout(() => {
-            loader.style.display = 'none';
-            _showChecklistError(container, 'Checklist loading timed out');
-            reject(new Error('Timeout'));
-        }, 25000);
-
-        previewIframe.src = checklistUrl;
-    });
-}
-
-function _showChecklistError(container, message) {
-    const box = document.createElement('div');
-    box.className = 'checklist-error-box';
-    box.style.cssText = `
-        padding:32px; text-align:center; color:#dc3545;
-        font-size:14px; border:1px solid #f5c6cb;
-        background:#fff5f5; border-radius:6px; margin:8px;
-    `;
-    box.innerHTML = `
-        <strong>⚠ Error loading checklist</strong><br>
-        <span style="color:#666;font-size:12px;">${message}</span>
-    `;
-    container.appendChild(box);
-}
-
-function initializeChecklistSignatureControls() {
-    const rotateSlider = document.getElementById('checklistRotateSlider');
-    const widthSlider = document.getElementById('checklistWidthSlider');
-    const opacitySlider = document.getElementById('checklistOpacitySlider');
-
-    if (rotateSlider) {
-        rotateSlider.addEventListener('input', function() {
-            checklistSignatureRotation = this.value;
-            document.getElementById('checklistRotateValue').textContent = this.value;
-            updateChecklistSignatureOverlay();
-        });
-    }
-
-    if (widthSlider) {
-        widthSlider.addEventListener('input', function() {
-            checklistSignatureWidth = this.value;
-            document.getElementById('checklistWidthValue').textContent = this.value;
-            updateChecklistSignatureOverlay();
-        });
-    }
-
-    if (opacitySlider) {
-        opacitySlider.addEventListener('input', function() {
-            checklistSignatureOpacity = this.value;
-            document.getElementById('checklistOpacityValue').textContent = this.value;
-            updateChecklistSignatureOverlay();
-        });
-    }
-}
-
-function handleChecklistSignatureUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-        alert('Please upload a valid image file');
-        event.target.value = '';
-        return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        checklistSignatureData = e.target.result;
-
-        const overlay = document.getElementById('checklistSignatureOverlay');
-        const signatureImg = document.getElementById('checklistSignatureImage');
-        const editor = document.getElementById('checklistSignatureEditor');
-        const controls = document.getElementById('checklistSignatureControls');
-
-        if (overlay && signatureImg && editor) {
-            signatureImg.src = checklistSignatureData;
-            overlay.style.display = 'block';
-            editor.style.display = 'block';
-            if (controls) controls.style.display = 'block';
-
-            checklistSignatureRotation = 0;
-            checklistSignatureWidth = 150;
-            checklistSignatureOpacity = 100;
-            checklistSignaturePosition = { x: 50, y: 50 };
-
-            document.getElementById('checklistRotateSlider').value = 0;
-            document.getElementById('checklistWidthSlider').value = 150;
-            document.getElementById('checklistOpacitySlider').value = 100;
-            document.getElementById('checklistRotateValue').textContent = '0';
-            document.getElementById('checklistWidthValue').textContent = '150';
-            document.getElementById('checklistOpacityValue').textContent = '100';
-
-            updateChecklistSignatureOverlay();
-        }
-    };
-    reader.readAsDataURL(file);
-}
-
-function updateChecklistSignatureOverlay() {
-    const overlay = document.getElementById('checklistSignatureOverlay');
-    if (!overlay) return;
-
-    // Direct positioning - signature position is in iframe pixel coordinates
-    overlay.style.left = checklistSignaturePosition.x + 'px';
-    overlay.style.top = checklistSignaturePosition.y + 'px';
-    overlay.style.width = checklistSignatureWidth + 'px';
-    overlay.style.opacity = checklistSignatureOpacity / 100;
-    overlay.style.transform = `rotate(${checklistSignatureRotation}deg)`;
-}
-
-function initializeChecklistDragAndDrop() {
-    const overlay = document.getElementById('checklistSignatureOverlay');
-    if (!overlay) return;
-
-    overlay.addEventListener('mousedown', function(e) {
-        // Prevent interaction if signature is attached
-        if (isChecklistSignatureAttached) {
-            return;
-        }
-
-        if (e.target.classList.contains('resize-handle')) {
-            isChecklistResizing = true;
-        } else {
-            isChecklistDragging = true;
-            const rect = overlay.getBoundingClientRect();
-            checklistDragOffset.x = e.clientX - rect.left;
-            checklistDragOffset.y = e.clientY - rect.top;
-        }
-        e.preventDefault();
-    });
-
-    document.addEventListener('mousemove', function(e) {
-        if (isChecklistSignatureAttached) {
-            return;
-        }
-
-        if (isChecklistDragging) {
-            const container = document.getElementById('checklistCanvasContainer');
-            const iframe = container.querySelector('.checklist-preview-iframe');
-
-            if (!iframe) return;
-
-            const iframeRect = iframe.getBoundingClientRect();
-
-            // Calculate position relative to iframe
-            checklistSignaturePosition.x = e.clientX - iframeRect.left - checklistDragOffset.x;
-            checklistSignaturePosition.y = e.clientY - iframeRect.top - checklistDragOffset.y;
-
-            updateChecklistSignatureOverlay();
-        } else if (isChecklistResizing) {
-            const overlay = document.getElementById('checklistSignatureOverlay');
-            const rect = overlay.getBoundingClientRect();
-
-            const newWidth = e.clientX - rect.left;
-            if (newWidth > 50 && newWidth < 400) {
-                checklistSignatureWidth = newWidth;
-                document.getElementById('checklistWidthSlider').value = newWidth;
-                document.getElementById('checklistWidthValue').textContent = newWidth;
-                updateChecklistSignatureOverlay();
-            }
-        }
-    });
-
-    document.addEventListener('mouseup', function() {
-        isChecklistDragging = false;
-        isChecklistResizing = false;
-    });
-}
-
-function resetChecklistSignaturePosition() {
-    checklistSignaturePosition = { x: 50, y: 50 };
-    checklistSignatureRotation = 0;
-    checklistSignatureWidth = 150;
-    checklistSignatureOpacity = 100;
-
-    document.getElementById('checklistRotateSlider').value = 0;
-    document.getElementById('checklistWidthSlider').value = 150;
-    document.getElementById('checklistOpacitySlider').value = 100;
-    document.getElementById('checklistRotateValue').textContent = '0';
-    document.getElementById('checklistWidthValue').textContent = '150';
-    document.getElementById('checklistOpacityValue').textContent = '100';
-
-    updateChecklistSignatureOverlay();
-}
-
-function centerChecklistSignature() {
-    const container = document.getElementById('checklistCanvasContainer');
-    const iframe = container.querySelector('.checklist-preview-iframe');
-
-    if (iframe) {
-        const iframeRect = iframe.getBoundingClientRect();
-        checklistSignaturePosition.x = (iframeRect.width - checklistSignatureWidth) / 2;
-        checklistSignaturePosition.y = (iframeRect.height - checklistSignatureWidth) / 2;
-        updateChecklistSignatureOverlay();
-    }
-}
-
-function attachSignatureToChecklist() {
-    if (!checklistSignatureData) {
-        alert('Please upload a signature first');
-        return;
-    }
-
-    // Lock the signature in place
-    isChecklistSignatureAttached = true;
-
-    // Disable all controls
-    const rotateSlider = document.getElementById('checklistRotateSlider');
-    const widthSlider = document.getElementById('checklistWidthSlider');
-    const opacitySlider = document.getElementById('checklistOpacitySlider');
-    const attachBtn = document.getElementById('attachSignatureBtn');
-
-    if (rotateSlider) rotateSlider.disabled = true;
-    if (widthSlider) widthSlider.disabled = true;
-    if (opacitySlider) opacitySlider.disabled = true;
-    if (attachBtn) attachBtn.disabled = true;
-
-    // Disable drag and drop
-    const overlay = document.getElementById('checklistSignatureOverlay');
-    if (overlay) {
-        overlay.style.cursor = 'default';
-        overlay.style.border = '2px solid #28a745'; // Green border to show it's locked
-
-        // Remove resize handle
-        const resizeHandle = overlay.querySelector('.resize-handle');
-        if (resizeHandle) resizeHandle.style.display = 'none';
-    }
-
-    const resetBtn = overlay?.parentElement?.querySelector('button[onclick="resetChecklistSignaturePosition()"]');
-    const centerBtn = overlay?.parentElement?.querySelector('button[onclick="centerChecklistSignature()"]');
-    if (resetBtn) resetBtn.disabled = true;
-    if (centerBtn) centerBtn.disabled = true;
-
-    const notice = document.getElementById('signatureAttachedNotice');
-    if (notice) notice.style.display = 'block';
-
-    if (attachBtn) attachBtn.style.display = 'none';
-}
-
-function removeChecklistSignature() {
-    checklistSignatureData = null;
-    isChecklistSignatureAttached = false;
-
-    const overlay = document.getElementById('checklistSignatureOverlay');
-    const editor = document.getElementById('checklistSignatureEditor');
-    const controls = document.getElementById('checklistSignatureControls');
-    const signatureInput = document.getElementById('checklistSignatureInput');
-
-    if (overlay) overlay.style.display = 'none';
-    if (editor) editor.style.display = 'none';
-    if (controls) controls.style.display = 'none';
-    if (signatureInput) signatureInput.value = '';
-
-    const notice = document.getElementById('signatureAttachedNotice');
-    if (notice) notice.style.display = 'none';
-}
-
-async function handleChecklistSignSubmit(e) {
-    e.preventDefault();
-
-    const form = e.target;
-    const submitBtn = form.querySelector('button[type="submit"]');
-
-    if (!currentSignChecklistId) {
-        alert('Checklist not loaded. Please try again.');
-        return;
-    }
-
-    if (!checklistSignatureData) {
-        alert('Please upload your signature');
-        return;
-    }
-
-    if (!isChecklistSignatureAttached) {
-        alert('Please click "Attach Signature to Checklist" button to finalize the signature position before submitting.');
-        return;
-    }
-
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Processing...';
-
-    try {
-        const signedPdfBlob = await generateChecklistSignedPdf();
-
-        const formData = new FormData();
-        formData.append('checklist_id', currentSignChecklistId);
-        formData.append('checklist_file', signedPdfBlob, 'signed_checklist.pdf');
-        formData.append('signature_data', checklistSignatureData);
-        formData.append('remarks', form.querySelector('textarea[name="remarks"]').value || '');
-
-        const response = await fetch('<?= base_url('technical/submitSignedCpmChecklist') ?>', {
-            method: 'POST',
-            body: formData
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-            alert(data.message);
-            bootstrap.Modal.getInstance(document.getElementById('signChecklistModal')).hide();
-
-            currentSignChecklistId = null;
-            checklistSignatureData = null;
-            document.getElementById('signChecklistModal').remove();
-        } else {
-            alert('Error: ' + (data.message || 'Failed to submit signed checklist'));
-        }
-    } catch (error) {
-        console.error('Error submitting signed checklist:', error);
-        alert('Failed to submit signed checklist: ' + error.message);
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = '<i class="bx bx-send"></i> Sign & Send to Employee';
-    }
-}
-
-async function generateChecklistSignedPdf() {
-    try {
-        const container = document.getElementById('checklistCanvasContainer');
-        const iframe = container.querySelector('.checklist-preview-iframe');
-
-        if (!iframe) {
-            throw new Error('Checklist preview not loaded');
-        }
-
-        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-        const iframeWin = iframe.contentWindow;
-
-        // Get the actual wrapper width before adding signature
-        const wrapper = iframeDoc.querySelector('.form-wrapper') || iframeDoc.body;
-        if (!wrapper) {
-            throw new Error('Could not find checklist content');
-        }
-
-        // Get wrapper's actual rendered width
-        const wrapperRect = wrapper.getBoundingClientRect();
-        const actualWidth = wrapperRect.width || 800;
-
-        console.log('Wrapper actual width:', actualWidth);
-        console.log('Iframe inner width:', iframeWin.innerWidth);
-
-        // Temporarily make signature visible in iframe document for capture
-        let signatureElement = null;
-        if (checklistSignatureData && isChecklistSignatureAttached) {
-            // Create a temporary signature element in the iframe
-            signatureElement = iframeDoc.createElement('div');
-            signatureElement.style.position = 'absolute';
-            signatureElement.style.left = checklistSignaturePosition.x + 'px';
-            signatureElement.style.top = checklistSignaturePosition.y + 'px';
-            signatureElement.style.width = checklistSignatureWidth + 'px';
-            signatureElement.style.opacity = checklistSignatureOpacity / 100;
-            signatureElement.style.transform = `rotate(${checklistSignatureRotation}deg)`;
-            signatureElement.style.transformOrigin = 'top left';
-            signatureElement.style.zIndex = '1000';
-            signatureElement.style.pointerEvents = 'none';
-
-            const img = iframeDoc.createElement('img');
-            img.src = checklistSignatureData;
-            img.style.width = '100%';
-            img.style.height = 'auto';
-            img.style.display = 'block';
-
-            signatureElement.appendChild(img);
-            wrapper.appendChild(signatureElement);
-        }
-
-        // Wait a moment for signature to be added
-        await new Promise(r => setTimeout(r, 100));
-
-        // Capture the iframe content with signature using html2canvas
-        // Use the iframe's actual inner width to prevent compression
-        const canvas = await html2canvas(wrapper, {
-            scale: 2,
-            useCORS: true,
-            logging: true,
-            allowTaint: true,
-            backgroundColor: '#ffffff',
-            windowWidth: iframeWin.innerWidth,  // Use iframe's actual width
-            windowHeight: iframeDoc.documentElement.scrollHeight
-        });
-
-        console.log('Canvas generated:', canvas.width, 'x', canvas.height);
-
-        // Remove temporary signature element
-        if (signatureElement && signatureElement.parentNode) {
-            signatureElement.parentNode.removeChild(signatureElement);
-        }
-
-        // Convert canvas to PDF
-        const imgData = canvas.toDataURL('image/png');
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({
-            orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
-            unit: 'px',
-            format: [canvas.width, canvas.height]
-        });
-
-        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-        return pdf.output('blob');
-
-    } catch (error) {
-        console.error('Error generating PDF:', error);
-        throw error;
-    }
-}
 </script>

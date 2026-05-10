@@ -43,34 +43,32 @@ class UserModel extends Model
         return $this->whereIn('role', $this->roleGroups[$category])->findAll();
     }
 
-    public function getRedirectUrl(string $role): string
-    {
-        // Technical Team
-        if (in_array($role, ['SDT', 'DMT', 'NMT'], true)) {
-            return '/TechnicalTeamDashboard';
-        }
-
-        // Technical Head
-        if (in_array($role, ['SDTH', 'DMTH', 'NMTH'], true)) {
-            return '/HeadDashboard';
-        }
-
-        if (in_array($role, ['CMT2'], true)) {
-            return '/CMT2/EscalatedTicketDashboard';
-        }
-
-        // Employee
-        if ($this->isRoleInGroup($role, 'Employee')) {
-            return '/EmployeeDashboard';
-        }
-
-        // Admin
-        if ($this->isRoleInGroup($role, 'Admin')) {
-            return '/AuditTrail';
-        }
-
-        return '/auth/login';
+public function getRedirectUrl(string $role): string
+{
+    // Technical Team
+    if (in_array($role, ['SDT', 'DMT', 'NMT'], true)) {
+        return '/TechnicalTeamDashboard';
     }
+    // Technical Head
+    if (in_array($role, ['SDTH', 'DMTH', 'NMTH'], true)) {
+        return '/HeadDashboard';
+    }
+    if (in_array($role, ['CMT2'], true)) {
+        return '/CMT2/EscalatedTicketDashboard';
+    }
+    // Employee + Division Chief
+    if (in_array($role, ['E', 'DC'], true)) {
+        return '/EmployeeDashboard';
+    }
+    // Admin
+    if (in_array($role, ['A'], true)) {
+        return '/AuditTrail';
+    }
+
+    // Fallback — log unhandled role
+    log_message('error', 'Unhandled role in getRedirectUrl: ' . $role);
+    return '/auth/login';
+}
 
     public function redirectUserByRole(array $user)
     {

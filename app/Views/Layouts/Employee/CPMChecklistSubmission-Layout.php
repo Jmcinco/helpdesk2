@@ -403,8 +403,8 @@
         sidebarOverlay.classList.remove('active');
     });
 </script>
-<?= $this->include('JS/Employee/CPMChecklistSubmission') ?>
 <?= $this->renderSection('scripts') ?>
+<?= $this->include('JS/Employee/CPMChecklistSubmission') ?>
 
 </body>
 </html>

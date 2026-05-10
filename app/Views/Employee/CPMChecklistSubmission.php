@@ -67,6 +67,41 @@
         padding-top: 1.5rem;
         border-top: 2px solid #f0f0f0;
     }
+
+    .text-annotation-overlay {
+        position: absolute;
+        cursor: move;
+        user-select: none;
+        z-index: 11;
+        white-space: nowrap;
+        border: 1px dashed #aaa;
+        padding: 2px 6px;
+        background: rgba(255, 255, 255, 0.4);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 2px;
+    }
+
+    .text-annotation-overlay:hover {
+        border-color: #007bff;
+        background: rgba(255, 255, 255, 0.7);
+    }
+
+    .annotation-delete-btn {
+        cursor: pointer;
+        color: red;
+        font-weight: bold;
+        font-size: 13px;
+        line-height: 1;
+        margin-left: 4px;
+        padding: 0 2px;
+        border-radius: 50%;
+    }
+
+    .annotation-delete-btn:hover {
+        background: rgba(255, 0, 0, 0.15);
+    }
 </style>
  
 <div class="container-fluid">
@@ -111,7 +146,7 @@
 
                     <!-- PDF Preview Section -->
                     <div id="pdfPreviewContainer" style="display: none;" class="mb-3">
-                        <label class="form-label fw-semibold">Preview PDF and Attach Signature</label>
+                        <label class="form-label fw-semibold">Preview PDF and Attach Signature / Text</label>
                         <div class="border rounded p-2" style="background-color: #f8f9fa;">
                             <div id="pdfCanvasContainer" style="position: relative; background: white; min-height: 600px; overflow: auto;">
                                 <canvas id="pdfCanvas" style="display: block; margin: 0 auto;"></canvas>
@@ -120,9 +155,10 @@
                                     <img id="signatureImage" src="" alt="Signature" style="width: 100%; height: 100%; pointer-events: none;">
                                     <div class="resize-handle" style="position: absolute; bottom: -5px; right: -5px; width: 10px; height: 10px; background: #007bff; cursor: se-resize; border-radius: 50%;"></div>
                                 </div>
+                                <!-- Text annotation overlays will be injected here by JS -->
                             </div>
                             <div class="mt-2 text-muted small">
-                                <i class="bx bx-info-circle"></i> Upload a signature to place it on the PDF. Drag to move, use handles to resize.
+                                <i class="bx bx-info-circle"></i> Upload a signature or add text to place on the PDF. Drag items to reposition them.
                             </div>
                         </div>
                     </div>
@@ -177,6 +213,41 @@
                         </div>
                     </div>
 
+                    <!-- ── Text Annotation Section ── -->
+                    <div id="textAnnotationContainer" style="display: none;" class="mb-3">
+                        <label class="form-label fw-semibold">
+                            <i class="bx bx-text"></i> Add Text to PDF
+                        </label>
+                        <div class="border rounded p-3" style="background-color: white;">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-5">
+                                    <label class="form-label small">Text</label>
+                                    <input type="text" id="annotationText" class="form-control" placeholder="Type your text here...">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Font Size</label>
+                                    <input type="number" id="annotationFontSize" class="form-control" value="16" min="8" max="72">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small">Color</label>
+                                    <input type="color" id="annotationColor" class="form-control form-control-color w-100" value="#000000" title="Text color">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">&nbsp;</label>
+                                    <button type="button" class="btn btn-primary w-100" onclick="addTextAnnotation()">
+                                        <i class="bx bx-plus"></i> Add Text
+                                    </button>
+                                </div>
+                            </div>
+                            <small class="text-muted mt-2 d-block">
+                                <i class="bx bx-info-circle"></i> Click "Add Text", then drag it on the PDF to reposition. Click <span style="color:red; font-weight:bold;">×</span> on a label to remove it.
+                            </small>
+                        </div>
+
+                        <!-- Active annotations badge list -->
+                        <div id="annotationsList" class="mt-2"></div>
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label fw-semibold">Remarks (Optional)</label>
                         <textarea class="form-control" name="remarks" rows="3" placeholder="Add any remarks or comments..."></textarea>
@@ -198,8 +269,4 @@
 <?= $this->section('scripts') ?>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script>
-    // Set PDF.js worker
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-</script>
 <?= $this->endSection() ?>

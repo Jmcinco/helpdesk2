@@ -20,6 +20,25 @@ class ICTAssetsModel extends Model
 
     protected $returnType = 'array';
 
+    public function getAssetsByUser(int $userId): array
+    {
+        return $this->db->query("
+            SELECT
+                a.asset_id,
+                a.category_id,
+                a.hardware_id,
+                a.property_number,
+                a.serial_number,
+                a.status,
+                c.category_name,
+                ht.hardware_type
+            FROM tblict_assets a
+            LEFT JOIN tblcategory c ON c.cat_id = a.category_id
+            LEFT JOIN tblhardware_type ht ON ht.hardware_id = a.hardware_id
+            WHERE a.end_user = ?
+            ORDER BY a.asset_id DESC
+        ", [$userId])->getResultArray();
+    }
 
     public function searchAssetByDivision(string $searchValue, int $divisionId): ?array
     {

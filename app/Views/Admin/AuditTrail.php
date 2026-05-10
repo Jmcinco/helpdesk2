@@ -317,6 +317,8 @@ function viewDetails(auditId, log) {
                 <p><strong>Date/Time:</strong> ${formatDateTime(log.created_at)}</p>
                 <p><strong>Ticket ID:</strong> ${log.ticket_id || 'N/A'}</p>
                 <p><strong>Knowledge ID:</strong> ${log.knowledge_id || 'N/A'}</p>
+                <p><strong>Asset ID:</strong> ${log.asset_id || 'N/A'}</p>
+                <p><strong>Checklist ID:</strong> ${log.checklist_id || 'N/A'}</p>
             </div>
         </div>
         <hr>

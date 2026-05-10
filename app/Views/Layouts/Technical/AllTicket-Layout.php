@@ -573,9 +573,21 @@
                         </a>
                     </li>
                     <li>
+                        <a href="<?= base_url('technical/escalatedTickets') ?>">
+                            <i class="bx bx-error-circle"></i>
+                            <span>Escalated Tickets</span>
+                        </a>
+                    </li>
+                    <li>
                         <a href="<?= base_url('KnowledgeBasedCreation') ?>">
                             <i class="bx bx-book-open"></i>
                             <span>Knowledge Based Creation</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= base_url('TechnicalCreateTicket') ?>">
+                            <i class="bx bx-plus-circle"></i>
+                            <span>Create Ticket</span>
                         </a>
                     </li>
                     <li>

@@ -251,6 +251,7 @@
                         <div class="col-md-6">
                             <label for="ticketStatus" class="form-label fw-bold">Update Status <span class="text-danger">*</span></label>
                             <select class="form-select" id="ticketStatus">
+                                <option value="RESOLVED">RESOLVED</option>
                                 <option value="CLOSED" selected>CLOSED</option>
                                 <option value="ESCALATED">ESCALATED</option>
                             </select>
@@ -262,7 +263,9 @@
                         </div>
                         <div class="col-12">
                             <div class="alert alert-info">
-                                <i class="bx bx-info-circle"></i> <strong>Date and Time Resolved</strong> will be automatically logged when you save the resolution.
+                                <i class="bx bx-info-circle"></i>
+                                <strong>ESCALATED:</strong> Makes this ticket available to all Technical team members to pick up and resolve.<br>
+                                <strong>Date and Time Resolved</strong> will be automatically logged when you save as RESOLVED or CLOSED.
                             </div>
                         </div>
                     `;

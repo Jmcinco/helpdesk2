@@ -1,14 +1,14 @@
 <?php
- 
+
 namespace App\Models;
- 
+
 use CodeIgniter\Model;
- 
+
 class CpmModel extends Model
 {
     protected $table      = 'tblcpm_checklist';
     protected $primaryKey = 'checklist_id';
- 
+
     protected $allowedFields = [
         'asset_id',
         'end_user_id',
@@ -39,6 +39,7 @@ class CpmModel extends Model
         'findings_recommendations',
         'inspected_by',
         'technical_signed_file',
+        'technical_signature_file',
         'technical_signature_data',
         'technical_signed_date',
         'email_sent_to_employee',
@@ -55,5 +56,33 @@ class CpmModel extends Model
             ->get()
             ->getRowArray();
     }
+
+    public function getPendingChecklistsByUser(int $userId): array
+    {
+        return $this->db->query("
+            SELECT
+                c.checklist_id,
+                c.asset_id,
+                c.control_number,
+                c.inspection_date,
+                c.computer_property_number,
+                a.property_number,
+                a.serial_number,
+                cat.category_name,
+                ht.hardware_type,
+                s.submitted_file,
+                s.submitted_date,
+                CASE
+                    WHEN s.submission_id IS NOT NULL THEN 1
+                    ELSE 0
+                END as is_submitted
+            FROM tblcpm_checklist c
+            LEFT JOIN tblict_assets a ON a.asset_id = c.asset_id
+            LEFT JOIN tblcategory cat ON cat.cat_id = a.category_id
+            LEFT JOIN tblhardware_type ht ON ht.hardware_id = a.hardware_id
+            LEFT JOIN tblcpm_submissions s ON s.checklist_id = c.checklist_id
+            WHERE c.end_user_id = ?
+            ORDER BY c.inspection_date DESC, c.checklist_id DESC
+        ", [$userId])->getResultArray();
+    }
 }
- 

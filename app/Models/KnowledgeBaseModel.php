@@ -42,7 +42,6 @@ class KnowledgeBaseModel extends Model
             return null;
         }
 
-        // Get subjects for this article
         $subjectModel = new KnowledgeSubjectModel();
         $article['subjects'] = $subjectModel->getSubjectsByKnowledgeId($knowledgeId);
 
@@ -82,6 +81,44 @@ class KnowledgeBaseModel extends Model
                     ->where('tblknowledge_base.status', 'PUBLISHED')
                     ->orderBy('tblknowledge_base.created_at', 'DESC')
                     ->findAll();
+    }
+
+    /**
+     * Get all published articles, each with their published subjects attached
+     * (moved from EmployeeController::getPublishedKnowledgeBase)
+     */
+    public function getPublishedArticlesWithSubjects(): array
+    {
+        $articles = $this->db->query("
+            SELECT DISTINCT
+                kb.knowledge_id,
+                kb.knowledge_title,
+                kb.created_at,
+                creator.firstName as creator_firstName,
+                creator.lastName as creator_lastName
+            FROM tblknowledge_base kb
+            INNER JOIN tblknowledge_subjects ks ON ks.knowledge_id = kb.knowledge_id
+            LEFT JOIN tbluser creator ON creator.user_id = kb.created_by
+            WHERE ks.status = 'PUBLISHED'
+            ORDER BY kb.created_at DESC
+        ")->getResultArray();
+
+        foreach ($articles as &$article) {
+            $article['subjects'] = $this->db->query("
+                SELECT
+                    subject_id,
+                    subject_title,
+                    subject_description,
+                    approval_date,
+                    approved_by,
+                    subject_order
+                FROM tblknowledge_subjects
+                WHERE knowledge_id = ? AND status = 'PUBLISHED'
+                ORDER BY subject_order ASC, subject_title ASC
+            ", [$article['knowledge_id']])->getResultArray();
+        }
+
+        return $articles;
     }
 
     public function getKnowledgeBaseById(int $knowledgeId): ?array
@@ -158,23 +195,16 @@ class KnowledgeBaseModel extends Model
     {
         $article = $this->getKnowledgeBaseById($knowledgeId);
         if (!$article) {
-            return [
-                'success' => false,
-                'message' => 'Knowledge base article not found'
-            ];
+            return ['success' => false, 'message' => 'Knowledge base article not found'];
         }
 
-        // Approve all pending subjects
         $subjectModel = new KnowledgeSubjectModel();
         $subjects = $subjectModel->where('knowledge_id', $knowledgeId)
                                  ->where('status', 'PENDING_APPROVAL')
                                  ->findAll();
 
         if (empty($subjects)) {
-            return [
-                'success' => false,
-                'message' => 'No pending subjects to approve'
-            ];
+            return ['success' => false, 'message' => 'No pending subjects to approve'];
         }
 
         $approvedCount = 0;
@@ -186,9 +216,9 @@ class KnowledgeBaseModel extends Model
         }
 
         return [
-            'success' => true,
-            'message' => "Approved {$approvedCount} subject(s) successfully",
-            'article' => $article,
+            'success'        => true,
+            'message'        => "Approved {$approvedCount} subject(s) successfully",
+            'article'        => $article,
             'approved_count' => $approvedCount
         ];
     }
@@ -205,23 +235,16 @@ class KnowledgeBaseModel extends Model
                         ->first();
 
         if (!$article) {
-            return [
-                'success' => false,
-                'message' => 'Knowledge base article not found'
-            ];
+            return ['success' => false, 'message' => 'Knowledge base article not found'];
         }
 
-        // Reject all pending subjects
         $subjectModel = new KnowledgeSubjectModel();
         $subjects = $subjectModel->where('knowledge_id', $knowledgeId)
                                  ->where('status', 'PENDING_APPROVAL')
                                  ->findAll();
 
         if (empty($subjects)) {
-            return [
-                'success' => false,
-                'message' => 'No pending subjects to reject'
-            ];
+            return ['success' => false, 'message' => 'No pending subjects to reject'];
         }
 
         $rejectedCount = 0;
@@ -233,10 +256,10 @@ class KnowledgeBaseModel extends Model
         }
 
         return [
-            'success' => true,
-            'message' => "Rejected {$rejectedCount} subject(s)",
-            'article' => $article,
-            'rejected_count' => $rejectedCount,
+            'success'          => true,
+            'message'          => "Rejected {$rejectedCount} subject(s)",
+            'article'          => $article,
+            'rejected_count'   => $rejectedCount,
             'rejection_reason' => $rejectionReason
         ];
     }
@@ -249,29 +272,20 @@ class KnowledgeBaseModel extends Model
         $article = $this->find($knowledgeId);
 
         if (!$article) {
-            return [
-                'success' => false,
-                'message' => 'Article not found'
-            ];
+            return ['success' => false, 'message' => 'Article not found'];
         }
 
         if ($article['status'] !== 'APPROVED') {
-            return [
-                'success' => false,
-                'message' => 'Only approved articles can be published'
-            ];
+            return ['success' => false, 'message' => 'Only approved articles can be published'];
         }
 
-        // Publish all approved subjects
         $subjectModel = new KnowledgeSubjectModel();
         $result = $subjectModel->publishApprovedSubjects($knowledgeId);
 
         if ($result['success']) {
-            // Update article status
             $this->update($knowledgeId, ['status' => 'PUBLISHED']);
         }
 
         return $result;
     }
 }
-

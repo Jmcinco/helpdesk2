@@ -198,34 +198,34 @@
         box-shadow: none !important; border: none !important;
         padding: 0 !important; margin: 0 !important;
         max-width: 100% !important; width: 100% !important;
-        font-size: 9pt !important; zoom: 80%;
+        font-size: 10pt !important;
       }
 
       .form-header { margin-bottom: 4px !important; }
-      .form-header .agency   { font-size: 10pt !important; }
-      .form-header .division { font-size: 9pt  !important; }
-      .form-header .doc-title{ font-size: 10pt !important; }
+      .form-header .agency   { font-size: 11pt !important; }
+      .form-header .division { font-size: 10pt  !important; }
+      .form-header .doc-title{ font-size: 11pt !important; }
 
       .checklist-table td,
-      .checklist-table th    { padding: 1.5px 5px !important; font-size: 8.5pt !important; }
-      .section-header td     { padding: 2px 5px !important; font-size: 9pt !important; }
-      .particulars-row td    { padding: 1.5px 5px !important; font-size: 8.5pt !important; }
-      .particulars-row input[type="text"] { font-size: 8.5pt !important; }
-      .network-row td        { padding: 1.5px 5px !important; font-size: 8.5pt !important; }
-      .network-options label { font-size: 8.5pt !important; }
-      .sub-row td            { padding: 1.5px 5px !important; font-size: 8pt  !important; }
-      .sub-row .sub-inputs input { font-size: 8pt !important; min-width: 70px !important; }
-      .device-label-row td   { padding: 1.5px 5px !important; font-size: 8.5pt !important; }
-      .device-row td         { padding: 1.5px 5px 1.5px 14px !important; font-size: 8.5pt !important; }
-      .findings-label-row td { padding: 1.5px 5px !important; font-size: 8.5pt !important; }
-      .findings-body-row td  { height: 44px !important; }
-      .findings-body-row textarea { height: 44px !important; font-size: 8.5pt !important; padding: 2px 5px !important; }
-      .ack-label-cell        { padding: 4px !important; font-size: 8.5pt !important; }
-      .ack-fields-cell       { padding: 4px 8px !important; }
-      .ack-row-inner         { margin-bottom: 6px !important; gap: 8px !important; }
-      .sig-block input, .div-block input, .date-block input { font-size: 8.5pt !important; }
-      .sig-label             { font-size: 7.5pt !important; }
-      .form-footer           { margin-top: 3px !important; font-size: 7.5pt !important; }
+      .checklist-table th    { padding: 2px 6px !important; font-size: 9.5pt !important; }
+      .section-header td     { padding: 3px 6px !important; font-size: 10pt !important; }
+      .particulars-row td    { padding: 2px 6px !important; font-size: 9.5pt !important; }
+      .particulars-row input[type="text"] { font-size: 9.5pt !important; }
+      .network-row td        { padding: 2px 6px !important; font-size: 9.5pt !important; }
+      .network-options label { font-size: 9.5pt !important; }
+      .sub-row td            { padding: 2px 6px !important; font-size: 9pt  !important; }
+      .sub-row .sub-inputs input { font-size: 9pt !important; min-width: 80px !important; }
+      .device-label-row td   { padding: 2px 6px !important; font-size: 9.5pt !important; }
+      .device-row td         { padding: 2px 6px 2px 16px !important; font-size: 9.5pt !important; }
+      .findings-label-row td { padding: 2px 6px !important; font-size: 9.5pt !important; }
+      .findings-body-row td  { height: 50px !important; }
+      .findings-body-row textarea { height: 50px !important; font-size: 9.5pt !important; padding: 3px 6px !important; }
+      .ack-label-cell        { padding: 5px !important; font-size: 9.5pt !important; }
+      .ack-fields-cell       { padding: 5px 10px !important; }
+      .ack-row-inner         { margin-bottom: 8px !important; gap: 10px !important; }
+      .sig-block input, .div-block input, .date-block input { font-size: 9.5pt !important; }
+      .sig-label             { font-size: 8.5pt !important; }
+      .form-footer           { margin-top: 4px !important; font-size: 8.5pt !important; }
 
       *, *::before, *::after {
         page-break-inside: avoid !important;
@@ -426,7 +426,7 @@
               <span class="sig-label">Division</span>
             </div>
             <div class="date-block">
-              <input type="date">
+              <input type="text">
               <span class="sig-label">Date Signed</span>
             </div>
           </div>
@@ -443,7 +443,7 @@
               <span class="sig-label">Signature over printed name</span>
             </div>
             <div class="date-block">
-              <input type="date">
+              <input type="text" id="conductedByDate">
               <span class="sig-label">Date Signed</span>
             </div>
           </div>
@@ -533,16 +533,14 @@
       if (sigInputs.length >= 2) sigInputs[1].value = inspectorName;
 
       // Fill "Conducted by" date with today's date
-      const dateInputs = document.querySelectorAll('.date-block input[type="date"]');
-      if (dateInputs.length >= 2) {
-        // dateInputs[0] is for "Noted by (End-User)"
-        // dateInputs[1] is for "Conducted by"
+      const conductedByDateInput = document.getElementById('conductedByDate');
+      if (conductedByDateInput) {
         const today = new Date();
         const year = today.getFullYear();
         const month = String(today.getMonth() + 1).padStart(2, '0');
         const day = String(today.getDate()).padStart(2, '0');
-        const formattedDate = `${year}-${month}-${day}`;
-        dateInputs[1].value = formattedDate; // Auto-fill "Conducted by" date
+        const formattedDate = `${month}/${day}/${year}`; // Format as MM/DD/YYYY
+        conductedByDateInput.value = formattedDate;
       }
 
       // Make all fields readonly in print mode
@@ -550,6 +548,13 @@
         field.setAttribute('readonly', 'readonly');
         field.classList.add('readonly-field');
       });
+
+      <?php if (isset($autoprint) && $autoprint): ?>
+      // Auto-trigger print dialog
+      setTimeout(() => {
+        window.print();
+      }, 500);
+      <?php endif; ?>
     });
   </script>
   <?php endif; ?>

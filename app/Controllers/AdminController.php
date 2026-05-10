@@ -108,6 +108,7 @@ class AdminController extends BaseController
                     'ticket_id' => $log['ticket_id'] ?? null,
                     'knowledge_id' => $log['knowledge_id'] ?? null,
                     'asset_id' => $log['asset_id'] ?? null,
+                    'checklist_id' => $log['checklist_id'] ?? null,
                     'old_data' => $log['old_data'] ?? null,
                     'new_data' => $log['new_data'] ?? null,
                     'created_at' => $log['created_at']
@@ -449,9 +450,14 @@ class AdminController extends BaseController
             'KB_APPROVE' => 'Knowledge Base Approved',
             'KB_REJECT' => 'Knowledge Base Rejected',
             'KB_PUBLISH' => 'Knowledge Base Published',
-            'ASSET_CREATE' => 'Asset Created',
-            'ASSET_UPDATE' => 'Asset Updated',
-            'ASSET_DELETE' => 'Asset Deleted'
+            'ASSET_CREATE' => 'ICT Asset Created',
+            'ASSET_UPDATE' => 'ICT Asset Updated',
+            'ASSET_DELETE' => 'ICT Asset Deleted',
+            'CPM_CREATE' => 'CPM Checklist Created',
+            'CPM_SIGN' => 'CPM Checklist Signed',
+            'CPM_SUBMIT' => 'CPM Checklist Submitted',
+            'USER_CREATE' => 'User Created',
+            'USER_UPDATE' => 'User Updated'
         ];
 
         return $this->response->setJSON([
@@ -507,7 +513,8 @@ class AdminController extends BaseController
             'Page URL',
             'Ticket ID',
             'Knowledge ID',
-            'Asset ID'
+            'Asset ID',
+            'Checklist ID'
         ]);
 
         foreach ($auditLogs as $log) {
@@ -529,7 +536,8 @@ class AdminController extends BaseController
                 $log['page_url'] ?? '',
                 $log['ticket_id'] ?? '',
                 $log['knowledge_id'] ?? '',
-                $log['asset_id'] ?? ''
+                $log['asset_id'] ?? '',
+                $log['checklist_id'] ?? ''
             ]);
         }
 

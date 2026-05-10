@@ -19,6 +19,7 @@ class AuditTrailModel extends Model
         'ticket_id',
         'knowledge_id',
         'asset_id',
+        'checklist_id',
         'old_data',
         'new_data',
         'created_at'
@@ -47,6 +48,9 @@ class AuditTrailModel extends Model
         }
         if (isset($additionalData['asset_id'])) {
             $data['asset_id'] = $additionalData['asset_id'];
+        }
+        if (isset($additionalData['checklist_id'])) {
+            $data['checklist_id'] = $additionalData['checklist_id'];
         }
         if (isset($additionalData['old_data'])) {
             $data['old_data'] = json_encode($additionalData['old_data']);
@@ -91,6 +95,12 @@ class AuditTrailModel extends Model
         if (!empty($filters['knowledge_id'])) {
             $builder->where('tblaudit_trail.knowledge_id', $filters['knowledge_id']);
         }
+        if (!empty($filters['asset_id'])) {
+            $builder->where('tblaudit_trail.asset_id', $filters['asset_id']);
+        }
+        if (!empty($filters['checklist_id'])) {
+            $builder->where('tblaudit_trail.checklist_id', $filters['checklist_id']);
+        }
         if (!empty($filters['ip_address'])) {
             $builder->like('tblaudit_trail.ip_address', $filters['ip_address']);
         }
@@ -120,6 +130,12 @@ class AuditTrailModel extends Model
         }
         if (!empty($filters['knowledge_id'])) {
             $builder->where('knowledge_id', $filters['knowledge_id']);
+        }
+        if (!empty($filters['asset_id'])) {
+            $builder->where('asset_id', $filters['asset_id']);
+        }
+        if (!empty($filters['checklist_id'])) {
+            $builder->where('checklist_id', $filters['checklist_id']);
         }
 
         return $builder->countAllResults();

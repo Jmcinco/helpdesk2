@@ -431,7 +431,7 @@
               <span class="sig-label">Division</span>
             </div>
             <div class="date-block">
-              <input type="date">
+              <input type="text">
               <span class="sig-label">Date Signed</span>
             </div>
           </div>
@@ -448,7 +448,7 @@
               <span class="sig-label">Signature over printed name</span>
             </div>
             <div class="date-block">
-              <input type="date">
+              <input type="text" id="conductedByDate">
               <span class="sig-label">Date Signed</span>
             </div>
           </div>
@@ -536,6 +536,17 @@
 
       // Fill Conducted By name (sig-block index 1)
       if (sigInputs.length >= 2) sigInputs[1].value = inspectorName;
+
+      // Fill "Conducted by" date with today's date
+      const conductedByDateInput = document.getElementById('conductedByDate');
+      if (conductedByDateInput) {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        const formattedDate = `${month}/${day}/${year}`; // Format as MM/DD/YYYY
+        conductedByDateInput.value = formattedDate;
+      }
 
       // Make all fields readonly in print mode
       document.querySelectorAll('input, textarea').forEach(field => {

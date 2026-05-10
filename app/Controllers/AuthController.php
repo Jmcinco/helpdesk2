@@ -86,6 +86,9 @@ class AuthController extends BaseController
 
             $roleDisplayName = $this->userModel->getRoleDisplayName($user['role']);
 
+            // Regenerate session ID BEFORE setting data to prevent session fixation
+            $this->session->regenerate();
+
             $this->session->set([
                 'isLoggedIn'      => true,
                 'user_id'         => $user['user_id'],
@@ -100,8 +103,7 @@ class AuthController extends BaseController
                 'roleDisplayName' => $roleDisplayName,
             ]);
 
-            // Regenerate session ID after setting data to prevent session fixation
-            $this->session->regenerate();
+            log_message('info', 'Session data set successfully. user_id: ' . $user['user_id'] . ', isLoggedIn: true');
 
             return $this->userModel->redirectUserByRole($user);
         }
@@ -172,6 +174,9 @@ class AuthController extends BaseController
 
         $roleDisplayName = $this->userModel->getRoleDisplayName($user['role']);
 
+        // Regenerate session ID BEFORE setting data to prevent session fixation
+        $this->session->regenerate();
+
         $this->session->set([
             'isLoggedIn'      => true,
             'user_id'         => $user['user_id'],
@@ -187,8 +192,7 @@ class AuthController extends BaseController
             'roleDisplayName' => $roleDisplayName,
         ]);
 
-        // Regenerate session ID after setting data to prevent session fixation
-        $this->session->regenerate();
+        log_message('info', 'Google login session data set successfully. user_id: ' . $user['user_id'] . ', isLoggedIn: true');
 
         return $this->userModel->redirectUserByRole($user);
     }

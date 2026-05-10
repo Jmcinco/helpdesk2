@@ -44,6 +44,7 @@ $routes->get('employee/getPendingCpmChecklists', 'EmployeeController::getPending
 $routes->post('employee/submitCpmChecklist', 'EmployeeController::submitCpmChecklist');
 $routes->get('employee/viewCpmChecklist/(:num)', 'EmployeeController::viewCpmChecklist/$1');
 $routes->get('employee/viewSubmittedPdf/(:num)', 'EmployeeController::viewSubmittedPdf/$1');
+$routes->get('employee/viewTechnicalSignedPdf/(:num)', 'EmployeeController::viewTechnicalSignedPdf/$1');
 $routes->get('employee/getChecklistPdf/(:num)', 'EmployeeController::getChecklistPdf/$1');
 $routes->get('employee/downloadCpmChecklist/(:num)', 'EmployeeController::downloadCpmChecklist/$1');
 $routes->get('employee/downloadCpmChecklistPdf/(:num)', 'EmployeeController::downloadCpmChecklistPdf/$1');
@@ -66,6 +67,12 @@ $routes->post('technical/updateTicketStatus', 'TechnicalController::updateTicket
 $routes->post('technical/updateProblemDescription', 'TechnicalController::updateProblemDescription');
 $routes->post('technical/updateTicketCategory', 'TechnicalController::updateTicketCategory');
 $routes->get('technical/printTSRForm/(:num)', 'TechnicalController::printTSRForm/$1');
+$routes->get('TechnicalCreateTicket', 'TechnicalController::createTicket');
+$routes->post('technical/submitTicket', 'TechnicalController::submitTicket');
+$routes->get('technical/getCreatedTickets', 'TechnicalController::getCreatedTickets');
+$routes->get('technical/escalatedTickets', 'TechnicalController::escalatedTickets');
+$routes->get('technical/getEscalatedTickets', 'TechnicalController::getEscalatedTickets');
+$routes->post('technical/saveEscalatedTicketSupport', 'TechnicalController::saveEscalatedTicketSupport');
 
 // Technical Team Notification Routes
 $routes->get('technical/getNotifications', 'TechnicalController::getNotifications');
@@ -153,6 +160,7 @@ $routes->get('technical/getAssetChecklistStatus/(:num)', 'TechnicalController::g
 $routes->get('technical/viewCpmChecklistForSigning/(:num)', 'TechnicalController::viewCpmChecklistForSigning/$1');
 $routes->post('technical/submitSignedCpmChecklist', 'TechnicalController::submitSignedCpmChecklist');
 $routes->get('technical/viewSignedCpmChecklist/(:num)', 'TechnicalController::viewSignedCpmChecklist/$1');
+$routes->get('technical/viewSubmittedCpmChecklist/(:num)', 'TechnicalController::viewSubmittedCpmChecklist/$1');
 // ============================================================
 // CMT2 Routes (Computer Maintenance Technologist II)
 // ============================================================
